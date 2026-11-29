@@ -363,7 +363,7 @@ static enum am_rc substate_b(struct am_hsm* hsm, const struct am_event *event) {
     return am_hsm_super(hsm, superstate);
 }
 
-static enum am_rc app_initial(struct am_hsm* hsm, const struct am_event *event) {
+static enum am_rc initial(struct am_hsm* hsm, const struct am_event *event) {
     struct app* me = AM_CONTAINER_OF(hsm, struct app, hsm);
     am_ao_subscribe(&me->ao, EVT_A);
     am_ao_subscribe(&me->ao, EVT_B);
@@ -373,7 +373,7 @@ static enum am_rc app_initial(struct am_hsm* hsm, const struct am_event *event) 
 
 static void app_init(struct app *me, struct am_timer *timer) {
     memset(me, 0, sizeof(*me));
-    am_hsm_init(&me->hsm, app_initial);
+    am_hsm_init(&me->hsm, initial);
     am_ao_init_hsm(&me->ao, &me->hsm);
     me->timer = timer;
     me->timeout = am_timer_event_create_x(EVT_TIMER, &me->ao);
