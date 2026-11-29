@@ -255,13 +255,20 @@ The compiled binary on x86 is about 4.8kB of memory (gcc, `-Os`, `-flto`).
 
 Here is a full implementation of one active object with two states.
 
-It demonstrates:
+The example demonstrates:
 
 1. creation of the active object
 2. creation and maintanence of a timer
-3. event publishing
-4. creation of regular tasks for blocking calls like
+3. creation of regular tasks for blocking calls like
    sleep and waiting for user input
+4. transitions between substates
+5. self-transitions
+6. behavioral inheritance
+7. periodic timer events
+8. graceful active object termination.
+
+Take a note how the timer is created and handled in the superstate
+and is not affected by substate transitions.
 
 ```mermaid
 stateDiagram-v2
@@ -348,7 +355,6 @@ static enum am_rc substate_a(struct am_hsm* hsm, const struct am_event *event) {
 }
 
 static enum am_rc substate_b(struct am_hsm* hsm, const struct am_event *event) {
-    struct app* me = AM_CONTAINER_OF(hsm, struct app, hsm);
     switch (event->id) {
     case AM_EVT_ENTRY:
         am_printf("state B\n");
@@ -427,7 +433,7 @@ int main(void) {
     app_init(&app, &timer);
 
     /* active object incoming events queue */
-    const struct am_event *event_queue[2];
+    const struct am_event *event_queue[16];
 
     am_ao_start(
         &app.ao,
