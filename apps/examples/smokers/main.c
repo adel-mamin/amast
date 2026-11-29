@@ -29,6 +29,7 @@
  */
 
 #include <stdlib.h>
+#include <stdint.h>
 #include <string.h>
 
 #include "common/alignment.h"
@@ -408,7 +409,7 @@ int main(void) {
         &agent.ao,
         &(struct am_ao_cfg){
             .name = "agent",
-            .prio = am_ao_prio_make(AM_AO_PRIO_MAX),
+            .prio = am_ao_prio_make(AM_PRIO_MAX),
             .queue = queue_agent,
             .queue_size = AM_COUNTOF(queue_agent),
         }
@@ -417,15 +418,11 @@ int main(void) {
     const struct am_event* queue_smoker[AM_SMOKERS_NUM_MAX][5];
 
     for (int i = 0; i < AM_COUNTOF(smokers); ++i) {
-        unsigned char prio = (unsigned char)(AM_AO_PRIO_MIN + i);
         am_ao_start(
             &smokers[i].ao,
             &(struct am_ao_cfg){
                 .name = "smoker",
-                .prio =
-                    (struct am_ao_prio){
-                        .ao = (unsigned char)(prio + i), .task = AM_AO_PRIO_LOW
-                    },
+                .prio = {.ao = (uint8_t)(AM_PRIO_MIN + i), .task = AM_PRIO_LOW},
                 .queue = queue_smoker[i],
                 .queue_size = AM_COUNTOF(queue_smoker[i]),
             }
@@ -437,7 +434,7 @@ int main(void) {
         .timebase = AM_TIMEBASE_MS,
         .tick_cb = am_ao_timer_tick_cb,
         .ctx = &timer,
-        .priority_hint = AM_AO_PRIO_MIN
+        .priority_hint = AM_PRIO_MIN
     });
     am_ticker_start(ticker);
 

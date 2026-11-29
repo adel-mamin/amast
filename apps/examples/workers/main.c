@@ -30,6 +30,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "common/alignment.h"
 #include "common/macros.h"
@@ -325,7 +326,7 @@ int main(void) {
         &balancer.ao,
         &(struct am_ao_cfg){
             .name = "balancer",
-            .prio = am_ao_prio_make(AM_AO_PRIO_MAX),
+            .prio = am_ao_prio_make(AM_PRIO_MAX),
             .queue = queue_balancer,
             .queue_size = AM_COUNTOF(queue_balancer),
         }
@@ -333,12 +334,11 @@ int main(void) {
 
     const struct am_event* queue_worker[AM_WORKERS_NUM_MAX][2];
     for (int i = 0; i < ncpus; ++i) {
-        unsigned char prio = (unsigned char)(AM_AO_PRIO_MIN + i);
         am_ao_start(
             &workers[i].ao,
             &(struct am_ao_cfg){
                 .name = "worker",
-                .prio = (struct am_ao_prio){.ao = prio, .task = AM_AO_PRIO_LOW},
+                .prio = {.ao = (uint8_t)(AM_PRIO_MIN + i), .task = AM_PRIO_LOW},
                 .queue = queue_worker[i],
                 .queue_size = AM_COUNTOF(queue_worker[i]),
             }
@@ -350,7 +350,7 @@ int main(void) {
         .timebase = AM_TIMEBASE_MS,
         .tick_cb = am_ao_timer_tick_cb,
         .ctx = &timer,
-        .priority_hint = AM_AO_PRIO_MAX
+        .priority_hint = AM_PRIO_MAX
     });
     am_ticker_start(ticker);
 

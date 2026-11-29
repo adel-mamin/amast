@@ -69,8 +69,8 @@ Design Considerations
 
 1. **Priority-Based Scheduling**:
 
-   Active objects operate with a priority model, ranging from ``AM_AO_PRIO_MIN``
-   to ``AM_AO_PRIO_MAX``. The module ensures deterministic behavior by processing
+   Active objects operate with a priority model, ranging from ``AM_PRIO_MIN``
+   to ``AM_PRIO_MAX``. The module ensures deterministic behavior by processing
    higher-priority tasks first.
 
 2. **Event Queue Management**:

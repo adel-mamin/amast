@@ -67,7 +67,7 @@ static int loopback_proc(struct am_hsm* hsm, const struct am_event* event) {
     struct loopback* me = AM_CONTAINER_OF(hsm, struct loopback, hsm);
     switch (event->id) {
     case AM_EVT_MIN:
-        AM_ASSERT(am_ao_get_own_prio() == AM_AO_PRIO_HIGH);
+        AM_ASSERT(am_ao_get_own_prio() == AM_PRIO_HIGH);
         am_ao_post_fifo(&m_loopback_test.ao, event);
         return am_hsm_handled(hsm);
 
@@ -96,7 +96,7 @@ static int loopback_test_proc(
         return am_hsm_handled(hsm);
 
     case AM_EVT_MIN:
-        AM_ASSERT(am_ao_get_own_prio() == AM_AO_PRIO_MAX);
+        AM_ASSERT(am_ao_get_own_prio() == AM_PRIO_MAX);
         ++me->cnt;
         if (100 == me->cnt) {
             am_ao_post_fifo(&m_loopback.ao, &event_shutdown_);
@@ -138,7 +138,7 @@ int main(void) {
         &m_loopback.ao,
         &(struct am_ao_cfg){
             .name = "loopback",
-            .prio = am_ao_prio_make(AM_AO_PRIO_HIGH),
+            .prio = am_ao_prio_make(AM_PRIO_HIGH),
             .queue = m_queue_loopback,
             .queue_size = AM_COUNTOF(m_queue_loopback),
         }
@@ -148,7 +148,7 @@ int main(void) {
         &m_loopback_test.ao,
         &(struct am_ao_cfg){
             .name = "loopback_test",
-            .prio = am_ao_prio_make(AM_AO_PRIO_MAX),
+            .prio = am_ao_prio_make(AM_PRIO_MAX),
             .queue = m_queue_loopback_test,
             .queue_size = AM_COUNTOF(m_queue_loopback_test),
         }

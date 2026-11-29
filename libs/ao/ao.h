@@ -50,42 +50,16 @@
 #define AM_AO_NUM_MAX 64
 #endif
 
-struct am_ao_prio;
-
-/** Invalid AO priority. */
-#define AM_AO_PRIO_INVALID \
-    (struct am_ao_prio){.ao = (unsigned char)-1, .task = (unsigned char)-1}
-/** The minimum AO priority level. */
-#define AM_AO_PRIO_MIN 0
-/** The maximum AO priority level. */
-#define AM_AO_PRIO_MAX (AM_AO_NUM_MAX - 1)
-
-/** The low AO priority level. */
-#define AM_AO_PRIO_LOW (AM_AO_PRIO_MAX / 4)
-/** The medium AO priority level. */
-#define AM_AO_PRIO_MID (AM_AO_PRIO_MAX / 2)
-/** The high AO priority level. */
-#define AM_AO_PRIO_HIGH ((3 * AM_AO_PRIO_MAX) / 4)
-
-/**
- * Check if active object priority is valid.
- *
- * @param prio  the active object priority
- *
- * @retval true   the priority is valid
- * @retval false  the priority is invalid.
- */
-#define AM_AO_PRIO_IS_VALID(prio) \
-    (((prio).ao <= AM_AO_PRIO_MAX) && ((prio).task <= AM_AO_PRIO_MAX))
-
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_TASK_NUM_MAX);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_EVT_HANDLERS_NUM_MAX);
+AM_ASSERT_STATIC(AM_AO_NUM_MAX > AM_PRIO_MAX);
 
 /** AO priorities. */
 struct am_ao_prio {
     /**
      * Define the priority of active object.
-     * Used by AO library. Valid range [#AM_AO_PRIO_MIN, #AM_AO_PRIO_MAX].
+     * Used by AO library. Valid range [#AM_PRIO_MIN, #AM_PRIO_MAX].
+     * Use #AM_PRIO_INVALID for invalid priority.
      * Must be unique for different active objects.
      * Used by both cooperative and preemptive ports of active objects.
      * The larger the value - the higher is the priority.
@@ -93,7 +67,8 @@ struct am_ao_prio {
     unsigned ao : 8;
     /**
      * Define the priority of the task, which runs active object.
-     * Used by PAL library. Valid range [0, #AM_TASK_NUM_MAX[.
+     * Used by PAL library. Valid range [#AM_PRIO_MIN, #AM_PRIO_MAX].
+     * Use #AM_PRIO_INVALID for invalid priority.
      * More than one active object may have same task priority.
      * Only used by preemptive port of active objects.
      * The larger the value - the higher is the priority.
@@ -699,12 +674,25 @@ int am_ao_get_own_prio(void);
  *
  * Sets both active object and task priorities to @p prio.
  *
- * @param prio  the priority in range [#AM_AO_PRIO_MIN, #AM_AO_PRIO_MAX]
+ * @param prio  the priority in range [#AM_PRIO_MIN, #AM_PRIO_MAX]
+ * or #AM_PRIO_INVALID
  *
  * @return active object priority
  */
-static inline struct am_ao_prio am_ao_prio_make(uint8_t prio) {
-    return (struct am_ao_prio){.ao = prio, .task = prio};
+static inline struct am_ao_prio am_ao_prio_make(int prio) {
+    return (struct am_ao_prio){.ao = (uint8_t)prio, .task = (uint8_t)prio};
+}
+
+/**
+ * Check if active object priority is valid.
+ *
+ * @param prio  the active object priority
+ *
+ * @retval true   the priority is valid
+ * @retval false  the priority is invalid
+ */
+static inline bool am_ao_prio_is_valid(struct am_ao_prio prio) {
+    return (prio.ao <= AM_PRIO_MAX) && (prio.task <= AM_PRIO_MAX);
 }
 
 /**

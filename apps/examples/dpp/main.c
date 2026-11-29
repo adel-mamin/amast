@@ -155,7 +155,7 @@ int main(void) {
         table_get_ao(),
         &(struct am_ao_cfg){
             .name = "table",
-            .prio = am_ao_prio_make(AM_AO_PRIO_MAX),
+            .prio = am_ao_prio_make(AM_PRIO_MAX),
             .queue = queue_table,
             .queue_size = AM_COUNTOF(queue_table), /* NOLINT */
         }
@@ -168,12 +168,11 @@ int main(void) {
     const struct am_event* queue_philo[PHILO_NUM][2 * PHILO_NUM];
 
     for (int i = 0; i < AM_COUNTOF(names); ++i) {
-        unsigned char prio = (unsigned char)(AM_AO_PRIO_MIN + i);
         am_ao_start(
             philo_get_ao(i),
             &(struct am_ao_cfg){
                 .name = names[i],
-                .prio = am_ao_prio_make(prio),
+                .prio = am_ao_prio_make(AM_PRIO_MIN + i),
                 .queue = queue_philo[i],
                 .queue_size = AM_COUNTOF(queue_philo[i]),
             }
@@ -185,7 +184,7 @@ int main(void) {
         .timebase = AM_TIMEBASE_MS,
         .tick_cb = am_ao_timer_tick_cb,
         .ctx = &timer,
-        .priority_hint = AM_AO_PRIO_MIN
+        .priority_hint = AM_PRIO_MIN
     });
     am_ticker_start(ticker);
 

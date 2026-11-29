@@ -72,7 +72,7 @@ static void test_ringbuf_threading(void) {
         ringbuf_reader_get_ao(),
         &(struct am_ao_cfg){
             .name = "ringbuf_reader",
-            .prio = am_ao_prio_make(AM_AO_PRIO_MID),
+            .prio = am_ao_prio_make(AM_PRIO_MID),
             .queue = queue_reader,
             .queue_size = AM_COUNTOF(queue_reader),
         }
@@ -83,7 +83,7 @@ static void test_ringbuf_threading(void) {
         ringbuf_writer_get_ao(),
         &(struct am_ao_cfg){
             .name = "ringbuf_writer",
-            .prio = am_ao_prio_make(AM_AO_PRIO_MAX),
+            .prio = am_ao_prio_make(AM_PRIO_MAX),
             .queue = queue_writer,
             .queue_size = AM_COUNTOF(queue_writer),
         }
@@ -94,7 +94,7 @@ static void test_ringbuf_threading(void) {
         .timebase = AM_TIMEBASE_MS,
         .tick_cb = am_ao_timer_tick_cb,
         .ctx = &timer,
-        .priority_hint = AM_AO_PRIO_MIN
+        .priority_hint = AM_PRIO_MIN
     });
     am_ticker_start(ticker);
 

@@ -128,7 +128,7 @@ void am_ao_post_lifo(struct am_ao* ao, const struct am_event* event) {
 
 void am_ao_subscribe(const struct am_ao* ao, uint16_t event) {
     AM_ASSERT(ao);
-    AM_ASSERT(AM_AO_PRIO_IS_VALID(ao->prio));
+    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
     AM_ASSERT(event >= AM_EVT_USER);
 
     struct am_ao_state* me = &am_ao_state_;
@@ -137,7 +137,7 @@ void am_ao_subscribe(const struct am_ao* ao, uint16_t event) {
 
 void am_ao_unsubscribe(const struct am_ao* ao, uint16_t event) {
     AM_ASSERT(ao);
-    AM_ASSERT(AM_AO_PRIO_IS_VALID(ao->prio));
+    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
     AM_ASSERT(event >= AM_EVT_USER);
 
     struct am_ao_state* me = &am_ao_state_;
@@ -146,7 +146,7 @@ void am_ao_unsubscribe(const struct am_ao* ao, uint16_t event) {
 
 void am_ao_unsubscribe_all(const struct am_ao* ao) {
     AM_ASSERT(ao);
-    AM_ASSERT(AM_AO_PRIO_IS_VALID(ao->prio));
+    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
 
     struct am_ao_state* me = &am_ao_state_;
     am_event_async_unsubscribe_all(&me->async_hub, ao->prio.ao);
@@ -187,7 +187,7 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
 
     me->alloc = cfg->async.alloc;
 
-    me->running_ao_prio = AM_AO_PRIO_INVALID;
+    me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
 
     am_event_register_crit(me->crit_enter, me->crit_exit);
 

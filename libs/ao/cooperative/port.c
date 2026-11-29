@@ -55,7 +55,7 @@ static bool am_ao_handle(void* ctx, const struct am_event* event) {
 
     ao->user_event_handler(ao->ctx, event);
 
-    me->running_ao_prio = AM_AO_PRIO_INVALID;
+    me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
     AM_ATOMIC_STORE_N(&ao->last_event, AM_EVT_EMPTY);
 
     return true;
@@ -68,9 +68,9 @@ static void am_ao_stop_(struct am_ao* ao) {
     AM_ASSERT(me->aos_count);
 
     if (ao->user_deinit_handler) {
-        me->running_ao_prio = AM_AO_PRIO_INVALID;
+        me->running_ao_prio = ao->prio;
         ao->user_deinit_handler(ao->ctx);
-        me->running_ao_prio = AM_AO_PRIO_INVALID;
+        me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
     }
 
     am_event_async_unregister(&me->async_hub, ao->prio.ao);
@@ -155,7 +155,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     AM_ASSERT(ao);
     AM_ASSERT(ao->init_called);
     AM_ASSERT(cfg);
-    AM_ASSERT(AM_AO_PRIO_IS_VALID(cfg->prio));
+    AM_ASSERT(am_ao_prio_is_valid(cfg->prio));
     AM_ASSERT(cfg->queue);
     AM_ASSERT(cfg->queue_size > 0);
 
@@ -174,7 +174,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     AM_ATOMIC_STORE_N(&ao->running, true);
 
-    me->running_ao_prio = cfg->prio;
+    me->running_ao_prio = ao->prio;
 
     am_event_async_register_with_id(
         &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->prio.ao
@@ -185,7 +185,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     if (ao->user_init_handler) {
         ao->user_init_handler(ao->ctx, cfg->init_event);
     }
-    me->running_ao_prio = AM_AO_PRIO_INVALID;
+    me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
 
     if (ao->stop_requested) {
         am_ao_stop_(ao);
@@ -211,6 +211,6 @@ void am_ao_notify(const struct am_ao* ao) {
 
 int am_ao_get_own_prio(void) {
     const struct am_ao_state* me = &am_ao_state_;
-    AM_ASSERT(AM_AO_PRIO_IS_VALID(me->running_ao_prio));
+    AM_ASSERT(am_ao_prio_is_valid(me->running_ao_prio));
     return me->running_ao_prio.ao;
 }

@@ -144,7 +144,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     AM_ASSERT(ao);
     AM_ASSERT(ao->init_called);
     AM_ASSERT(cfg);
-    AM_ASSERT(AM_AO_PRIO_IS_VALID(cfg->prio));
+    AM_ASSERT(am_ao_prio_is_valid(cfg->prio));
     AM_ASSERT(cfg->queue);
     AM_ASSERT(cfg->queue_size > 0);
 

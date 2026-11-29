@@ -330,7 +330,7 @@ int main(void) {
         &coro.ao,
         &(struct am_ao_cfg){
             .name = "coro",
-            .prio = am_ao_prio_make(AM_AO_PRIO_MAX),
+            .prio = am_ao_prio_make(AM_PRIO_MAX),
             .queue = event_queue,
             .queue_size = AM_COUNTOF(event_queue),
         }
@@ -339,7 +339,7 @@ int main(void) {
     /* user input controlling task */
     am_task_start(&(struct am_task_cfg){
         .name = "input",
-        .prio = AM_AO_PRIO_MIN,
+        .prio = AM_PRIO_MIN,
         .entry_fn = input_task,
         .flags = AM_TASK_FLAG_WAIT_INIT,
         .arg = &coro
@@ -350,7 +350,7 @@ int main(void) {
         .timebase = AM_TIMEBASE_MS,
         .tick_cb = am_ao_timer_tick_cb,
         .ctx = &timer,
-        .priority_hint = AM_AO_PRIO_MIN,
+        .priority_hint = AM_PRIO_MIN,
     });
     am_ticker_start(ticker);
 

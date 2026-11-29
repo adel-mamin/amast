@@ -262,7 +262,7 @@ int main(int argc, const char* argv[]) {
         &progress.ao,
         &(struct am_ao_cfg){
             .name = "progress",
-            .prio = am_ao_prio_make(AM_AO_PRIO_LOW),
+            .prio = am_ao_prio_make(AM_PRIO_LOW),
             .queue = event_queue,
             .queue_size = AM_COUNTOF(event_queue),
         }
@@ -270,7 +270,7 @@ int main(int argc, const char* argv[]) {
 
     am_task_start(&(struct am_task_cfg){
         .name = "ticker",
-        .prio = AM_AO_PRIO_MIN,
+        .prio = AM_PRIO_MIN,
         .stack = NULL,
         .stack_size = 0,
         .init_fn = NULL,
@@ -281,7 +281,7 @@ int main(int argc, const char* argv[]) {
 
     am_task_start(&(struct am_task_cfg){
         .name = "job",
-        .prio = AM_AO_PRIO_MAX,
+        .prio = AM_PRIO_MAX,
         .stack = NULL,
         .stack_size = 0,
         .init_fn = NULL,
