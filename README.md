@@ -381,11 +381,8 @@ static void app_init(struct app *me, struct am_timer *timer) {
 
 static void input_task(void* param) {
     int ch;
-    while ((ch = getc(stdin)) != EOF) {
+    while ((ch = getc(stdin)) != EOF && ch != 'q') {
         switch (ch) {
-        case 'q':
-            return;
-
         case 'a': {
             static struct am_event event = {.id = EVT_A};
             am_ao_publish(&event);
