@@ -680,6 +680,10 @@ int am_ao_get_own_prio(void);
  * @return active object priority
  */
 static inline struct am_ao_prio am_ao_prio_make(int prio) {
+    AM_ASSERT(
+        ((prio >= AM_PRIO_MIN) && (prio <= AM_PRIO_MAX)) ||
+        (prio == AM_PRIO_INVALID)
+    );
     return (struct am_ao_prio){.ao = (uint8_t)prio, .task = (uint8_t)prio};
 }
 
