@@ -383,11 +383,9 @@ static void input_task(void* param) {
     int ch;
     while ((ch = getc(stdin)) != EOF) {
         switch (ch) {
-        case 'q': {
-            static struct am_event event = {.id = EVT_QUIT};
-            am_ao_publish(&event);
+        case 'q':
             return;
-        }
+
         case 'a': {
             static struct am_event event = {.id = EVT_A};
             am_ao_publish(&event);
@@ -402,6 +400,9 @@ static void input_task(void* param) {
             break;
         }
     }
+
+    static struct am_event event = {.id = EVT_QUIT};
+    am_ao_publish(&event);
 }
 
 int main(void) {
