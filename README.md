@@ -274,7 +274,7 @@ and is not affected by substate transitions.
 stateDiagram-v2
     direction LR
 
-    [*] --> superstate : init
+    [*] --> superstate : INIT
 
     state superstate {
         [*] --> substate_a
