@@ -89,9 +89,9 @@ struct am_ao {
     const char* name;                  /**< human readable name of AO */
     struct am_event_queue event_queue; /**< event queue */
     uint16_t last_event;               /**< last processed event */
-    int task_id;                       /**< task handle */
     /** AO priority */
     struct am_ao_prio prio;
+    int task_id; /**< task handle */
     /** User AO init event */
     const struct am_event* init_event;
     /** safety net to catch missing am_ao_init() call */
