@@ -302,17 +302,18 @@ bool am_ao_event_enqueue_unsafe(
     return (AM_RC_ERR != rc);
 }
 
-void am_ao_timer_tick(struct am_timer* timer) {
-    am_timer_tick_iterator_init(timer);
-    struct am_timer_event* fired = NULL;
-    while ((fired = am_timer_tick_iterator_next(timer)) != NULL) {
-        void* owner = AM_CAST(struct am_timer_event_x*, fired)->ctx;
-        if (owner) {
-            am_ao_post_fifo(owner, &fired->event);
-        } else {
-            am_ao_publish(&fired->event);
-        }
+static void timer_event_proc(void* ctx, struct am_timer_event* event) {
+    (void)ctx;
+    void* owner = AM_CAST(struct am_timer_event_x*, event)->ctx;
+    if (owner) {
+        am_ao_post_fifo(owner, &event->event);
+    } else {
+        am_ao_publish(&event->event);
     }
+}
+
+void am_ao_timer_tick(struct am_timer* timer) {
+    am_timer_tick(timer, timer_event_proc, /*ctx=*/NULL);
 }
 
 void am_ao_stop(struct am_ao* ao) {

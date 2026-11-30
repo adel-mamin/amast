@@ -36,18 +36,6 @@
 #include "low.h"
 #include "top.h"
 
-static void timer_proc(struct am_timer* timer, struct am_event_sync_hub* hub) {
-    struct am_timer_event* fired = NULL;
-
-    am_timer_tick_iterator_init(timer);
-
-    while ((fired = am_timer_tick_iterator_next(timer)) != NULL) {
-        const int* dest_id = AM_CAST(struct am_timer_event_x*, fired)->ctx;
-        AM_ASSERT(dest_id);
-        am_event_sync_post(hub, *dest_id, &fired->event);
-    }
-}
-
 static const char* event_to_str(int event_id) {
     switch (event_id) {
     case EVT_JOB_REQ:
@@ -74,6 +62,12 @@ static void event_sync_observe(
         am_event_sync_get_name(hub, handler_id),
         event_to_str(event->id)
     );
+}
+
+static void timer_event_proc(void* hub, struct am_timer_event* event) {
+    const int* dest_id = AM_CAST(struct am_timer_event_x*, event)->ctx;
+    AM_ASSERT(dest_id);
+    am_event_sync_post(hub, *dest_id, &event->event);
 }
 
 int main(void) {
@@ -107,7 +101,7 @@ int main(void) {
         now_ms += 1;
         am_sleep_till_ticks(AM_TIMEBASE_MS, now_ms);
 
-        timer_proc(&timer, &hub);
+        am_timer_tick(&timer, timer_event_proc, &hub);
     }
 
     am_pal_global_deinit();

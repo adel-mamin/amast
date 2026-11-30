@@ -187,6 +187,19 @@ struct am_timer_event* am_timer_tick_iterator_next(struct am_timer* timer) {
     return event;
 }
 
+void am_timer_tick(
+    struct am_timer* timer,
+    void (*timer_event_proc_cb)(void* ctx, struct am_timer_event* event),
+    void* ctx
+) {
+    am_timer_tick_iterator_init(timer);
+
+    struct am_timer_event* fired = NULL;
+    while ((fired = am_timer_tick_iterator_next(timer)) != NULL) {
+        timer_event_proc_cb(ctx, fired);
+    }
+}
+
 bool am_timer_is_empty_unsafe(const struct am_timer* timer) {
     AM_ASSERT(timer);
     AM_ASSERT(timer->init_called);

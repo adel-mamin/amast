@@ -168,6 +168,19 @@ static inline struct am_timer_event_x am_timer_event_create_x(
 }
 
 /**
+ * Handle timer tick.
+ *
+ * @param timer    timer state
+ * @param proc_cb  expired timer event handler
+ * @param ctx      expired timer event handler context
+ */
+void am_timer_tick(
+    struct am_timer* timer,
+    void (*proc_cb)(void* ctx, struct am_timer_event* event),
+    void* ctx
+);
+
+/**
  * Initialize tick iterator.
  *
  * Must be called exactly once every ticks and must precede

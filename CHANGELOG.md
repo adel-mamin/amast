@@ -16,6 +16,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Add `am_ao_prio_make()`
 - Add `AM_EVT_SUB_COUNT()` macro
 - Add `am_ao_step()` API
+- Add `am_timer_tick()` API
 
 ### Changed
 
