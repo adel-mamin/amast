@@ -329,6 +329,9 @@ static void add_amast_includes_std(FILE* f, const struct files* db) {
             /* verbatim inclusion */
             strstr(db->includes_std[i], "#define") ||
             strstr(db->includes_std[i], "#undef") ||
+            strstr(db->includes_std[i], "#ifndef") ||
+            strstr(db->includes_std[i], "#ifdef") ||
+            strstr(db->includes_std[i], "#endif") ||
             strstr(db->includes_std[i], "/*")) {
             (void)fprintf(f, "%s", db->includes_std[i]);
         } else if (db->includes_std[i][0] == '\n') {

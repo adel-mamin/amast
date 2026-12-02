@@ -17,6 +17,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Add `AM_EVT_SUB_COUNT()` macro
 - Add `am_ao_step()` API
 - Add `am_timer_tick()` API
+- Add PAL API unit tests
 
 ### Changed
 
@@ -29,7 +30,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Rework `am_timer_init()`
 - Rework `am_ao_stop()` and AO stop sequence
 - Move priority constants to `pal.h`
-- Rework posix PAL
+- Rework posix and libuv PAL
 
 ### Fixed
 

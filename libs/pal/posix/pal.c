@@ -209,7 +209,7 @@ static void am_task_release(struct am_task* task) {
 }
 
 /* Called with am_tasks_mutex_ locked; returns with it locked. */
-static void am_task_join_(struct am_task* task) {
+static void am_task_join(struct am_task* task) {
     AM_ASSERT(am_task_is_joinable(task));
     AM_ASSERT(AM_TASK_STATE_FREE != task->state);
     AM_ASSERT(AM_TASK_STATE_JOINING != task->state);
@@ -220,13 +220,18 @@ static void am_task_join_(struct am_task* task) {
     while (am_task_is_alive(task)) {
         am_tasks_wait();
     }
+
     AM_ASSERT(AM_TASK_STATE_TERMINATED == task->state);
     task->state = AM_TASK_STATE_JOINING;
     pthread_t thread = task->thread;
+
     am_tasks_unlock();
+
     int rc = pthread_join(thread, NULL);
     AM_ASSERT(0 == rc);
+
     am_tasks_lock();
+
     am_task_release(task);
 }
 
@@ -236,9 +241,11 @@ static void* thread_entry_wrapper(void* arg) {
 
     /* The creator holds this lock until pthread_create() and naming finish. */
     am_tasks_lock();
+
     AM_ASSERT(AM_TASK_STATE_STARTING == task->state);
     AM_ASSERT(task->entry_fn);
     task->state = AM_TASK_STATE_INITIALIZING;
+
     am_tasks_unlock();
 
     if (task->init_fn) {
@@ -247,21 +254,27 @@ static void* thread_entry_wrapper(void* arg) {
     if (task->flags & AM_TASK_FLAG_WAIT_INIT) {
         am_task_init_wait();
     }
+
     am_tasks_lock();
+
     AM_ASSERT(AM_TASK_STATE_INITIALIZING == task->state);
     task->state = AM_TASK_STATE_RUNNING;
+
     am_tasks_unlock();
 
     task->entry_fn(task->arg);
 
     am_tasks_lock();
+
     if (am_task_is_joinable(task)) {
         task->state = AM_TASK_STATE_TERMINATED;
         am_tasks_signal();
     } else {
         am_task_release(task);
     }
+
     am_tasks_unlock();
+
     return NULL;
 }
 
@@ -303,6 +316,7 @@ int am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(cfg->prio < AM_TASK_NUM_MAX);
 
     am_tasks_lock();
+
     int index = -1;
     struct am_task* task = NULL;
     for (int i = 0; i < AM_COUNTOF(am_tasks_); ++i) {
@@ -363,7 +377,9 @@ int am_task_start(struct am_task_cfg* cfg) {
     if (task->name) {
         pthread_setname_np(task->thread, task->name);
     }
+
     am_tasks_unlock();
+
     return am_pal_id_from_index(index);
 }
 
@@ -490,18 +506,22 @@ void am_sleep_ms(uint32_t ms) {
 
 void am_sleep_till_ms(uint32_t ms) {
     uint32_t now_ms = am_time_get_ms();
-    uint32_t sleep_us = (ms - now_ms) * 1000;
+    int32_t sleep_ms = (int32_t)(ms - now_ms);
+    if (sleep_ms <= 0) {
+        return;
+    }
+    uint32_t sleep_us = (uint32_t)sleep_ms * 1000;
     usleep(sleep_us);
 }
 
 void am_sleep_till_ticks(int timebase, uint32_t ticks) {
     uint32_t now_ticks = am_time_get_ticks(timebase);
-    uint32_t sleep_ticks = ticks - now_ticks;
-    if ((0 == sleep_ticks) || (sleep_ticks > UINT32_MAX / 2)) {
+    int32_t sleep_ticks = (int32_t)(ticks - now_ticks);
+    if (sleep_ticks <= 0) {
         return;
     }
-    useconds_t us = (useconds_t)sleep_ticks * 1000UL;
-    usleep(us);
+    useconds_t sleep_us = (useconds_t)sleep_ticks * 1000UL;
+    usleep(sleep_us);
 }
 
 int am_vprintf(const char* fmt, va_list args) {
@@ -560,6 +580,7 @@ void* am_pal_global_init(void* arg) {
     AM_ASSERT(0 == ret);
 
     am_tasks_lock();
+
     struct am_task* task = &task_main_;
 
     memset(task, 0, sizeof(*task));
@@ -571,14 +592,19 @@ void* am_pal_global_init(void* arg) {
     AM_ASSERT(0 == ret);
     task->state = AM_TASK_STATE_RUNNING;
     init_gate_open_ = false;
+
     am_tasks_unlock();
+
     return NULL;
 }
 
 void am_pal_global_deinit(void) {
     AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
+
     am_tasks_lock();
+
     init_gate_open_ = true;
+
     am_tasks_signal();
 
     /* All task producers must be stopped before global deinitialization. */
@@ -588,7 +614,7 @@ void am_pal_global_deinit(void) {
             continue;
         }
         if (am_task_is_joinable(task)) {
-            am_task_join_(task);
+            am_task_join(task);
         } else {
             while (AM_TASK_STATE_FREE != task->state) {
                 am_tasks_wait();
@@ -596,7 +622,9 @@ void am_pal_global_deinit(void) {
         }
     }
     am_task_release(&task_main_);
+
     am_tasks_unlock();
+
     for (int i = 0; i < AM_COUNTOF(am_mutexes_); ++i) {
         struct am_mutex* mutex = &am_mutexes_[i];
         if (mutex->valid) {
@@ -631,7 +659,9 @@ void am_task_run(void) {}
 
 void am_task_init_wait(void) {
     int task_id = am_task_get_own_id();
+
     am_tasks_lock();
+
     if (AM_TASK_ID_MAIN == task_id) {
         while (!init_gate_open_) {
             bool all_ready = true;
@@ -669,6 +699,7 @@ void am_task_init_wait(void) {
             task->state = state;
         }
     }
+
     am_tasks_unlock();
 }
 
@@ -754,9 +785,6 @@ void am_ticker_start(int ticker_id) {
     ticker->task_id = am_task_start(&(struct am_task_cfg){
         .name = ticker->name,
         .prio = ticker->cfg.priority_hint,
-        .stack = NULL,
-        .stack_size = 0,
-        .init_fn = NULL,
         .entry_fn = am_ticker_task,
         .flags = AM_TASK_FLAG_WAIT_INIT,
         .arg = ticker
@@ -773,8 +801,10 @@ void am_ticker_stop(int ticker_id) {
     AM_ASSERT(am_task_id_is_valid(ticker->task_id));
     struct am_task* task = am_task_get_hnd(ticker->task_id);
     am_tasks_lock();
+
     AM_ASSERT(init_gate_open_);
-    am_task_join_(task);
+    am_task_join(task);
     ticker->task_id = AM_TASK_ID_NONE;
+
     am_tasks_unlock();
 }

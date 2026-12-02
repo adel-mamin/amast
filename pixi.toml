@@ -9,9 +9,11 @@ version = "0.1.0"
 [tasks]
 setup_stubs = "CC=gcc CXX=g++ meson setup builds/stubs -Dunit_test=true -Dpal_backend=stubs -Dbuildtype=debug -Db_lto=false"
 setup_posix = "meson setup builds/posix -Dpal_backend=posix"
+setup_posix_test = "meson setup builds/posix_test -Dunit_test=true -Dpal_backend=posix -Dbuildtype=debug -Db_lto=false"
 setup_posix_debug = "meson setup builds/posix_debug -Dpal_backend=posix -Dbuildtype=debug -Db_lto=false -Db_sanitize=none"
 setup_posix_size = "meson setup builds/posix_size -Dpal_backend=posix -Dbuildtype=minsize -Db_lto=false -Db_sanitize=none"
 setup_libuv = "meson setup builds/libuv -Dpal_backend=libuv"
+setup_libuv_test = "meson setup builds/libuv_test -Dunit_test=true -Dpal_backend=libuv -Dbuildtype=debug -Db_lto=false"
 
 style = "meson compile -C builds/stubs style"
 cspell = "meson compile -C builds/stubs cspell"
@@ -27,8 +29,10 @@ sphinx = "meson compile -C builds/stubs sphinx"
 
 test_stubs = "meson test -C builds/stubs"
 test_posix = "meson test -C builds/posix"
+test_posix_test = "meson test -C builds/posix_test"
 test_posix_debug = "meson test -C builds/posix_debug"
 test_libuv = "meson test -C builds/libuv"
+test_libuv_test = "meson test -C builds/libuv_test"
 
 libs_stubs = "meson compile -C builds/stubs"
 libs_posix = "meson compile -C builds/posix"
@@ -37,14 +41,16 @@ libs_posix_size = "meson compile -C builds/posix_size"
 libs_libuv = "meson compile -C builds/libuv"
 
 stubs = { depends-on = ["setup_stubs", "libs_stubs", "test_stubs", "cppcheck_stubs", "iwyu", "style", "cspell", "tidy_stubs"] }
-posix = { depends-on = ["setup_posix", "libs_posix", "test_posix", "cppcheck_posix", "tidy_posix"] }
+posix = { depends-on = ["setup_posix", "libs_posix", "test_posix", "test_posix_test", "cppcheck_posix", "tidy_posix"] }
+posix_test = { depends-on = ["setup_posix_test", "test_posix_test"] }
 posix_debug = { depends-on = ["setup_posix_debug", "libs_posix_debug", "test_posix_debug"] }
 posix_size = { depends-on = ["setup_posix_size", "libs_posix_size"] }
 libuv = { depends-on = ["setup_libuv", "libs_libuv", "test_libuv", "cppcheck_libuv", "tidy_libuv"] }
+libuv_test = { depends-on = ["setup_libuv_test", "test_libuv_test"] }
 
 docs = { depends-on = ["setup_stubs", "doxygen", "sphinx"] }
 
-all = { depends-on = ["stubs", "posix", "libuv", "docs"] }
+all = { depends-on = ["stubs", "posix", "posix_test", "libuv", "libuv_test", "docs"] }
 
 [dependencies]
 meson = ">=1.11.1,<2"

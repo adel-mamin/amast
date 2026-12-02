@@ -37,3 +37,16 @@ elif pal_backend == 'freertos'
 elif pal_backend == 'libuv'
     subdir('libuv')
 endif
+
+if unit_test and pal_backend != 'stubs'
+    e = executable(
+        'pal',
+        ['test.c'],
+        dependencies : [
+            libpal_dep,
+            libassert_dep,
+        ],
+        include_directories: inc
+    )
+    test('pal', e)
+endif
