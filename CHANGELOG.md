@@ -29,6 +29,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Rework `am_timer_init()`
 - Rework `am_ao_stop()` and AO stop sequence
 - Move priority constants to `pal.h`
+- Rework posix PAL
 
 ### Fixed
 

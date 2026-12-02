@@ -26,8 +26,6 @@
 
 /* Platform abstraction layer (PAL) API posix implementation */
 
-#include <stdbool.h>
-
 /* amast-pragma: verbatim-include-std-on */
 
 #undef _GNU_SOURCE
@@ -60,26 +58,29 @@
 /* to silence unused macro warnings */
 AM_ASSERT_STATIC(_POSIX_C_SOURCE);
 
+/** PAL task lifecycle state. */
+enum am_task_state {
+    AM_TASK_STATE_FREE = 0,
+    AM_TASK_STATE_STARTING,
+    AM_TASK_STATE_INITIALIZING,
+    AM_TASK_STATE_WAITING_INIT,
+    AM_TASK_STATE_RUNNING,
+    AM_TASK_STATE_TERMINATED,
+    AM_TASK_STATE_JOINING
+};
+
 /** PAL task descriptor */
 struct am_task {
     /** pthread data */
     pthread_t thread;
-    /** mutex to protect condition variable */
+    /** mutex protecting notification state */
     pthread_mutex_t mutex;
     /** condition variable for signaling */
     pthread_cond_t cond;
+    /** task lifecycle state protected by am_tasks_mutex_ */
+    enum am_task_state state;
     /** flag to track notification state */
     bool notified;
-    /** the task is created */
-    bool created;
-    /** the task is running */
-    bool running;
-    /** the task is joinable */
-    bool joinable;
-    /** the task waits for the startup gate to open */
-    bool wait_init;
-    /** the task waits for the startup gate to open */
-    bool init_complete;
     /** init function */
     void (*init_fn)(void* arg);
     /** entry function */
@@ -94,8 +95,12 @@ struct am_task {
 
 static struct am_task task_main_ = {0};
 static struct am_task am_tasks_[AM_TASK_NUM_MAX] = {0};
-static int init_complete_mutex_;
-static int init_complete_mutex_acquired_;
+
+/* Protects task descriptor lifetimes and the startup gate. */
+static pthread_mutex_t am_tasks_mutex_;
+static pthread_mutex_t am_crit_mutex_;
+static pthread_cond_t am_tasks_cond_;
+static bool init_gate_open_;
 
 /** PAL mutex descriptor */
 struct am_mutex {
@@ -140,12 +145,101 @@ static struct am_task* am_task_get_hnd(int task_id) {
     return &am_tasks_[am_pal_index_from_id(task_id)];
 }
 
+/* All PAL mutexes are non-recursive and use priority inheritance. */
+static void am_mutex_init(pthread_mutex_t* me) {
+    AM_ASSERT(me);
+
+    pthread_mutexattr_t attr;
+    int rc = pthread_mutexattr_init(&attr);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_ERRORCHECK);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutex_init(me, &attr);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutexattr_destroy(&attr);
+    AM_ASSERT(0 == rc);
+}
+
+static void am_tasks_lock(void) {
+    int rc = pthread_mutex_lock(&am_tasks_mutex_);
+    AM_ASSERT(0 == rc);
+}
+
+static void am_tasks_unlock(void) {
+    int rc = pthread_mutex_unlock(&am_tasks_mutex_);
+    AM_ASSERT(0 == rc);
+}
+
+static void am_tasks_signal(void) {
+    int rc = pthread_cond_broadcast(&am_tasks_cond_);
+    AM_ASSERT(0 == rc);
+}
+
+static void am_tasks_wait(void) {
+    int rc = pthread_cond_wait(&am_tasks_cond_, &am_tasks_mutex_);
+    AM_ASSERT(0 == rc);
+}
+
+/* Called with am_tasks_mutex_ locked. */
+static bool am_task_is_executing(const struct am_task* task) {
+    return AM_TASK_STATE_INITIALIZING == task->state ||
+           AM_TASK_STATE_WAITING_INIT == task->state ||
+           AM_TASK_STATE_RUNNING == task->state;
+}
+
+/* Includes reserved tasks whose thread wrapper has not started yet. */
+static bool am_task_is_alive(const struct am_task* task) {
+    return AM_TASK_STATE_STARTING == task->state || am_task_is_executing(task);
+}
+
+static bool am_task_is_joinable(const struct am_task* task) {
+    return !(task->flags & AM_TASK_FLAG_DETACH);
+}
+
+/* Called with am_tasks_mutex_ locked, after the final task access. */
+static void am_task_release(struct am_task* task) {
+    int rc = pthread_cond_destroy(&task->cond);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutex_destroy(&task->mutex);
+    AM_ASSERT(0 == rc);
+    task->state = AM_TASK_STATE_FREE;
+    am_tasks_signal();
+}
+
+/* Called with am_tasks_mutex_ locked; returns with it locked. */
+static void am_task_join_(struct am_task* task) {
+    AM_ASSERT(am_task_is_joinable(task));
+    AM_ASSERT(AM_TASK_STATE_FREE != task->state);
+    AM_ASSERT(AM_TASK_STATE_JOINING != task->state);
+    AM_ASSERT(!pthread_equal(pthread_self(), task->thread));
+
+    /* Wait for the entry wrapper before claiming the join. This keeps
+     * the task identifiable and able to receive notifications until exit. */
+    while (am_task_is_alive(task)) {
+        am_tasks_wait();
+    }
+    AM_ASSERT(AM_TASK_STATE_TERMINATED == task->state);
+    task->state = AM_TASK_STATE_JOINING;
+    pthread_t thread = task->thread;
+    am_tasks_unlock();
+    int rc = pthread_join(thread, NULL);
+    AM_ASSERT(0 == rc);
+    am_tasks_lock();
+    am_task_release(task);
+}
+
 static void* thread_entry_wrapper(void* arg) {
     AM_ASSERT(arg);
-    struct am_task* task = (struct am_task*)arg;
-    AM_ASSERT(task->entry_fn);
+    struct am_task* task = arg;
 
-    AM_ATOMIC_STORE_N(&task->running, true);
+    /* The creator holds this lock until pthread_create() and naming finish. */
+    am_tasks_lock();
+    AM_ASSERT(AM_TASK_STATE_STARTING == task->state);
+    AM_ASSERT(task->entry_fn);
+    task->state = AM_TASK_STATE_INITIALIZING;
+    am_tasks_unlock();
 
     if (task->init_fn) {
         task->init_fn(task->arg);
@@ -153,54 +247,54 @@ static void* thread_entry_wrapper(void* arg) {
     if (task->flags & AM_TASK_FLAG_WAIT_INIT) {
         am_task_init_wait();
     }
+    am_tasks_lock();
+    AM_ASSERT(AM_TASK_STATE_INITIALIZING == task->state);
+    task->state = AM_TASK_STATE_RUNNING;
+    am_tasks_unlock();
 
     task->entry_fn(task->arg);
 
-    int rc = pthread_mutex_destroy(&task->mutex);
-    AM_ASSERT(0 == rc);
-
-    if (!AM_ATOMIC_LOAD_N(&task->joinable)) {
-        rc = pthread_cond_destroy(&task->cond);
-        AM_ASSERT(0 == rc);
+    am_tasks_lock();
+    if (am_task_is_joinable(task)) {
+        task->state = AM_TASK_STATE_TERMINATED;
+        am_tasks_signal();
+    } else {
+        am_task_release(task);
     }
-    AM_ATOMIC_STORE_N(&task->created, false);
-
+    am_tasks_unlock();
     return NULL;
 }
 
-static pthread_mutex_t am_crit_mutex_ = PTHREAD_MUTEX_INITIALIZER;
-static bool am_crit_entered_ = false;
-
 void am_crit_enter(void) {
     int rc = pthread_mutex_lock(&am_crit_mutex_);
-    AM_ASSERT(!am_crit_entered_);
-    am_crit_entered_ = true;
     AM_ASSERT(0 == rc);
 }
 
 void am_crit_exit(void) {
-    AM_ASSERT(am_crit_entered_);
-    am_crit_entered_ = false;
     int rc = pthread_mutex_unlock(&am_crit_mutex_);
     AM_ASSERT(0 == rc);
 }
 
 int am_task_get_own_id(void) {
     pthread_t thread = pthread_self();
-    if (task_main_.thread == thread) {
-        return AM_TASK_ID_MAIN;
-    }
-    for (int i = 0; i < AM_COUNTOF(am_tasks_); ++i) {
-        struct am_task* me = &am_tasks_[i];
-        if (AM_ATOMIC_LOAD_N(&me->running) && (me->thread == thread)) {
-            return am_pal_id_from_index(i);
+    int id = AM_TASK_ID_NONE;
+    am_tasks_lock();
+    if (AM_TASK_STATE_RUNNING == task_main_.state &&
+        pthread_equal(task_main_.thread, thread)) {
+        id = AM_TASK_ID_MAIN;
+    } else {
+        for (int i = 0; i < AM_COUNTOF(am_tasks_); ++i) {
+            struct am_task* me = &am_tasks_[i];
+            if (am_task_is_executing(me) && pthread_equal(me->thread, thread)) {
+                id = am_pal_id_from_index(i);
+                break;
+            }
         }
     }
-    AM_ASSERT(0);
-    return AM_TASK_ID_NONE;
+    am_tasks_unlock();
+    AM_ASSERT(AM_TASK_ID_NONE != id);
+    return id;
 }
-
-static void am_mutex_init(pthread_mutex_t* me);
 
 int am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(cfg);
@@ -208,17 +302,24 @@ int am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(cfg->prio >= 0);
     AM_ASSERT(cfg->prio < AM_TASK_NUM_MAX);
 
+    am_tasks_lock();
     int index = -1;
     struct am_task* task = NULL;
     for (int i = 0; i < AM_COUNTOF(am_tasks_); ++i) {
-        task = &am_tasks_[i];
-        bool was_created = AM_ATOMIC_EXCHANGE_N(&task->created, true);
-        if (!was_created) {
+        if (AM_TASK_STATE_FREE == am_tasks_[i].state) {
             index = i;
+            task = &am_tasks_[i];
+            task->state = AM_TASK_STATE_STARTING;
             break;
         }
     }
     AM_ASSERT(index >= 0);
+    task->notified = false;
+    task->init_fn = cfg->init_fn;
+    task->entry_fn = cfg->entry_fn;
+    task->arg = cfg->arg;
+    task->flags = cfg->flags;
+    task->name = cfg->name;
 
     am_mutex_init(&task->mutex);
 
@@ -249,27 +350,20 @@ int am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(0 == ret);
     ret = pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED);
     AM_ASSERT(0 == ret);
-
-    task->init_fn = cfg->init_fn;
-    task->entry_fn = cfg->entry_fn;
-    task->arg = cfg->arg;
-    task->flags = cfg->flags;
-
+    ret = pthread_attr_setdetachstate(
+        &attr,
+        am_task_is_joinable(task) ? PTHREAD_CREATE_JOINABLE
+                                  : PTHREAD_CREATE_DETACHED
+    );
+    AM_ASSERT(0 == ret);
     ret = pthread_create(&task->thread, &attr, thread_entry_wrapper, task);
     AM_ASSERT(0 == ret);
-    pthread_attr_destroy(&attr);
-
-    task->name = cfg->name;
-    pthread_setname_np(task->thread, cfg->name);
-
-    if (AM_TASK_FLAG_DETACH == (cfg->flags & AM_TASK_FLAG_DETACH)) {
-        ret = pthread_detach(task->thread);
-        AM_ASSERT(0 == ret);
-        AM_ATOMIC_STORE_N(&task->joinable, false);
-    } else {
-        AM_ATOMIC_STORE_N(&task->joinable, true);
+    ret = pthread_attr_destroy(&attr);
+    AM_ASSERT(0 == ret);
+    if (task->name) {
+        pthread_setname_np(task->thread, task->name);
     }
-
+    am_tasks_unlock();
     return am_pal_id_from_index(index);
 }
 
@@ -277,36 +371,35 @@ void am_task_notify(int task_id) {
     AM_ASSERT(task_id != AM_TASK_ID_NONE);
 
     struct am_task* t = am_task_get_hnd(task_id);
-    pthread_mutex_lock(&t->mutex);
-    AM_ATOMIC_STORE_N(&t->notified, true);
-    pthread_cond_signal(&t->cond);
-    pthread_mutex_unlock(&t->mutex);
+    am_tasks_lock();
+    AM_ASSERT(am_task_is_alive(t));
+    /* Keep the descriptor allocated until notification completes.
+     * Lock order: task table, then task mutex. */
+    int rc = pthread_mutex_lock(&t->mutex);
+    AM_ASSERT(0 == rc);
+    t->notified = true;
+    rc = pthread_cond_signal(&t->cond);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutex_unlock(&t->mutex);
+    AM_ASSERT(0 == rc);
+    am_tasks_unlock();
 }
 
 void am_task_wait(int task_id) {
     if (AM_TASK_ID_NONE == task_id) {
         task_id = am_task_get_own_id();
     }
-    AM_ASSERT(task_id != AM_TASK_ID_NONE);
-
+    AM_ASSERT(task_id == am_task_get_own_id());
     struct am_task* t = am_task_get_hnd(task_id);
-    pthread_mutex_lock(&t->mutex);
-    while (!AM_ATOMIC_LOAD_N(&t->notified)) {
-        pthread_cond_wait(&t->cond, &t->mutex);
+    /* Only the task itself can wait, so its descriptor remains valid. */
+    int rc = pthread_mutex_lock(&t->mutex);
+    AM_ASSERT(0 == rc);
+    while (!t->notified) {
+        rc = pthread_cond_wait(&t->cond, &t->mutex);
+        AM_ASSERT(0 == rc);
     }
-    AM_ATOMIC_STORE_N(&t->notified, false);
-    pthread_mutex_unlock(&t->mutex);
-}
-
-static void am_mutex_init(pthread_mutex_t* me) {
-    AM_ASSERT(me);
-
-    pthread_mutexattr_t attr;
-    pthread_mutexattr_init(&attr);
-    pthread_mutexattr_setprotocol(&attr, PTHREAD_PRIO_INHERIT);
-    pthread_mutexattr_settype(&attr, PTHREAD_MUTEX_RECURSIVE);
-
-    int rc = pthread_mutex_init(me, &attr);
+    t->notified = false;
+    rc = pthread_mutex_unlock(&t->mutex);
     AM_ASSERT(0 == rc);
 }
 
@@ -351,7 +444,7 @@ void am_mutex_destroy(int mutex) {
 
     int rc = pthread_mutex_destroy(&am_mutexes_[index].mutex);
     AM_ASSERT(0 == rc);
-    am_mutexes_[mutex].valid = false;
+    am_mutexes_[index].valid = false;
 }
 
 uint32_t am_time_get_ms(void) {
@@ -459,6 +552,14 @@ void am_pal_flush(void) { fflush(stdout); }
 
 void* am_pal_global_init(void* arg) {
     (void)arg;
+    /* Global initialization and deinitialization must be serialized. */
+    AM_ASSERT(AM_TASK_STATE_FREE == task_main_.state);
+    am_mutex_init(&am_crit_mutex_);
+    am_mutex_init(&am_tasks_mutex_);
+    int ret = pthread_cond_init(&am_tasks_cond_, NULL);
+    AM_ASSERT(0 == ret);
+
+    am_tasks_lock();
     struct am_task* task = &task_main_;
 
     memset(task, 0, sizeof(*task));
@@ -466,34 +567,36 @@ void* am_pal_global_init(void* arg) {
     task->thread = pthread_self();
     am_mutex_init(&task->mutex);
 
-    int ret = pthread_cond_init(&task->cond, /*attr=*/NULL);
+    ret = pthread_cond_init(&task->cond, /*attr=*/NULL);
     AM_ASSERT(0 == ret);
-    AM_ATOMIC_STORE_N(&task->running, true);
-
-    init_complete_mutex_ = am_mutex_create();
-    am_mutex_lock(init_complete_mutex_);
-    init_complete_mutex_acquired_ = true;
-
+    task->state = AM_TASK_STATE_RUNNING;
+    init_gate_open_ = false;
+    am_tasks_unlock();
     return NULL;
 }
 
 void am_pal_global_deinit(void) {
-    if (init_complete_mutex_acquired_) {
-        am_mutex_unlock(init_complete_mutex_);
-        init_complete_mutex_acquired_ = false;
-    }
-    for (int i = 0; i < AM_COUNTOF(am_tasks_); ++i) {
-        struct am_task* me = &am_tasks_[i];
-        if (AM_ATOMIC_LOAD_N(&me->joinable)) {
-            pthread_join(me->thread, /*__thread_return=*/NULL);
-            AM_ATOMIC_STORE_N(&me->joinable, false);
+    AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
+    am_tasks_lock();
+    init_gate_open_ = true;
+    am_tasks_signal();
 
-            int rc = pthread_mutex_destroy(&me->mutex);
-            AM_ASSERT(0 == rc);
-            rc = pthread_cond_destroy(&me->cond);
-            AM_ASSERT(0 == rc);
+    /* All task producers must be stopped before global deinitialization. */
+    for (int i = 0; i < AM_COUNTOF(am_tasks_); ++i) {
+        struct am_task* task = &am_tasks_[i];
+        if (AM_TASK_STATE_FREE == task->state) {
+            continue;
+        }
+        if (am_task_is_joinable(task)) {
+            am_task_join_(task);
+        } else {
+            while (AM_TASK_STATE_FREE != task->state) {
+                am_tasks_wait();
+            }
         }
     }
+    am_task_release(&task_main_);
+    am_tasks_unlock();
     for (int i = 0; i < AM_COUNTOF(am_mutexes_); ++i) {
         struct am_mutex* mutex = &am_mutexes_[i];
         if (mutex->valid) {
@@ -502,6 +605,14 @@ void am_pal_global_deinit(void) {
             mutex->valid = false;
         }
     }
+
+    /* All PAL users must have finished before destroying global resources. */
+    int rc = pthread_cond_destroy(&am_tasks_cond_);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutex_destroy(&am_tasks_mutex_);
+    AM_ASSERT(0 == rc);
+    rc = pthread_mutex_destroy(&am_crit_mutex_);
+    AM_ASSERT(0 == rc);
 }
 
 void am_on_idle(void) {
@@ -520,40 +631,45 @@ void am_task_run(void) {}
 
 void am_task_init_wait(void) {
     int task_id = am_task_get_own_id();
-
-    if (task_id == AM_TASK_ID_MAIN) {
-        bool init_complete = false;
-        while (!init_complete) {
-            init_complete = true;
+    am_tasks_lock();
+    if (AM_TASK_ID_MAIN == task_id) {
+        while (!init_gate_open_) {
+            bool all_ready = true;
             for (int i = 0; i < AM_COUNTOF(am_tasks_); ++i) {
-                struct am_task* task = &am_tasks_[i];
-
-                if (!AM_ATOMIC_LOAD_N(&task->created)) {
-                    continue;
-                }
-                if ((task->flags & AM_TASK_FLAG_WAIT_INIT) !=
-                    AM_TASK_FLAG_WAIT_INIT) {
-                    continue;
-                }
-                if (!AM_ATOMIC_LOAD_N(&task->init_complete)) {
-                    init_complete = false;
-                    am_task_wait(AM_TASK_ID_MAIN);
+                const struct am_task* task = &am_tasks_[i];
+                if ((AM_TASK_STATE_STARTING == task->state ||
+                        AM_TASK_STATE_INITIALIZING == task->state) &&
+                    (task->flags & AM_TASK_FLAG_WAIT_INIT)) {
+                    all_ready = false;
                     break;
                 }
             }
+            if (all_ready) {
+                init_gate_open_ = true;
+                am_tasks_signal();
+            } else {
+                am_tasks_wait();
+            }
         }
-        init_complete_mutex_acquired_ = false;
     } else {
-        struct am_task* this_task = am_task_get_hnd(task_id);
-
-        AM_ATOMIC_STORE_N(&this_task->init_complete, true);
-
-        am_task_notify(AM_TASK_ID_MAIN);
-
-        am_mutex_lock(init_complete_mutex_);
+        struct am_task* task = am_task_get_hnd(task_id);
+        /* Preserve the caller's phase: this API can also be called
+         * explicitly from an initialization or entry function. */
+        enum am_task_state state = task->state;
+        AM_ASSERT(
+            AM_TASK_STATE_INITIALIZING == state ||
+            AM_TASK_STATE_RUNNING == state
+        );
+        if (!init_gate_open_) {
+            task->state = AM_TASK_STATE_WAITING_INIT;
+            am_tasks_signal();
+            while (!init_gate_open_) {
+                am_tasks_wait();
+            }
+            task->state = state;
+        }
     }
-
-    am_mutex_unlock(init_complete_mutex_);
+    am_tasks_unlock();
 }
 
 #define NSEC_PER_SEC 1000000000L
@@ -655,16 +771,10 @@ void am_ticker_stop(int ticker_id) {
     AM_ASSERT(was_running);
 
     AM_ASSERT(am_task_id_is_valid(ticker->task_id));
-    const int task_index = am_pal_index_from_id(ticker->task_id);
-    struct am_task* task = &am_tasks_[task_index];
-    AM_ASSERT(task);
-    if (AM_ATOMIC_LOAD_N(&task->joinable)) {
-        pthread_join(task->thread, /*__thread_return=*/NULL);
-        AM_ATOMIC_STORE_N(&task->joinable, false);
-
-        int rc = pthread_mutex_destroy(&task->mutex);
-        AM_ASSERT(0 == rc);
-        rc = pthread_cond_destroy(&task->cond);
-        AM_ASSERT(0 == rc);
-    }
+    struct am_task* task = am_task_get_hnd(ticker->task_id);
+    am_tasks_lock();
+    AM_ASSERT(init_gate_open_);
+    am_task_join_(task);
+    ticker->task_id = AM_TASK_ID_NONE;
+    am_tasks_unlock();
 }
