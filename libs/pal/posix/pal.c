@@ -775,6 +775,7 @@ int am_ticker_create(const struct am_ticker_cfg* cfg) {
 }
 
 void am_ticker_start(int ticker_id) {
+    AM_ASSERT(ticker_id > 0 && ticker_id <= AM_COUNTOF(tickers));
     struct am_ticker* ticker = &tickers[am_pal_index_from_id(ticker_id)];
     AM_ASSERT(ticker->busy);
 
@@ -792,6 +793,7 @@ void am_ticker_start(int ticker_id) {
 }
 
 void am_ticker_stop(int ticker_id) {
+    AM_ASSERT(ticker_id > 0 && ticker_id <= AM_COUNTOF(tickers));
     struct am_ticker* ticker = &tickers[am_pal_index_from_id(ticker_id)];
     AM_ASSERT(ticker->busy);
 

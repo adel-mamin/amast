@@ -68,10 +68,11 @@ void am_timer_arm(
     AM_ASSERT(timer);
     AM_ASSERT(timer->init_called);
     AM_ASSERT(event);
-    AM_ASSERT((event->owner == NULL) || (event->owner == timer));
     AM_ASSERT(interval < UINT32_MAX / 2);
 
     timer->cfg.crit_enter();
+
+    AM_ASSERT((event->owner == NULL) || (event->owner == timer));
 
     event->oneshot_ticks = AM_MAX(ticks, 1);
     event->interval_ticks = interval & (uint32_t)0x7FFFFFFF;
