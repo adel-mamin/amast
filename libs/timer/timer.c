@@ -46,7 +46,9 @@ void am_timer_init(struct am_timer* timer, const struct am_timer_cfg* cfg) {
     if (cfg) {
         AM_ASSERT((cfg->crit_enter == NULL) == (cfg->crit_exit == NULL));
         timer->cfg = *cfg;
-    } else {
+    }
+
+    if (!timer->cfg.crit_enter) {
         timer->cfg.crit_enter = timer_crit_stub;
         timer->cfg.crit_exit = timer_crit_stub;
     }
