@@ -47,15 +47,15 @@ static enum am_rc state_b(struct am_fsm *me, const struct am_event *event);
 static enum am_rc state_a(struct am_fsm *fsm, const struct am_event *event) {
     switch (event->id) {
     case AM_EVT_ENTRY:
-        am_printf("state_a entry\n");
+        printf("state_a entry\n");
         return am_fsm_handled(fsm);
 
     case AM_EVT_EXIT:
-        am_printf("state_a exit\n");
+        printf("state_a exit\n");
         return am_fsm_handled(fsm);
 
     case EVT_B:
-        am_printf("state_a got EVT_B\n");
+        printf("state_a got EVT_B\n");
         return am_fsm_tran(fsm, state_b);
     }
     return am_fsm_handled(fsm);
@@ -64,15 +64,15 @@ static enum am_rc state_a(struct am_fsm *fsm, const struct am_event *event) {
 static enum am_rc state_b(struct am_fsm *fsm, const struct am_event *event) {
     switch (event->id) {
     case AM_EVT_ENTRY:
-        am_printf("state_b entry\n");
+        printf("state_b entry\n");
         return am_fsm_handled(fsm);
 
     case AM_EVT_EXIT:
-        am_printf("state_b exit\n");
+        printf("state_b exit\n");
         return am_fsm_handled(fsm);
 
     case EVT_A:
-        am_printf("state_b got EVT_A\n");
+        printf("state_b got EVT_A\n");
         return am_fsm_tran(fsm, state_a);
     }
     return am_fsm_handled(fsm);
@@ -159,18 +159,18 @@ static enum am_rc substate_b(struct am_hsm* hsm, const struct am_event *event);
 static enum am_rc superstate(struct am_hsm* hsm, const struct am_event *event) {
     switch (event->id) {
     case AM_EVT_ENTRY:
-        am_printf("superstate entry\n");
+        printf("superstate entry\n");
         return am_hsm_handled(hsm);
 
     case AM_EVT_EXIT:
-        am_printf("superstate exit\n");
+        printf("superstate exit\n");
         return am_hsm_handled(hsm);
 
     case AM_EVT_INIT:
         return am_hsm_tran(hsm, substate_a);
 
     case EVT_C:
-        am_printf("superstate got EVT_C\n");
+        printf("superstate got EVT_C\n");
         return am_hsm_tran(hsm, substate_b);
     }
     return am_hsm_super(hsm, am_hsm_top);
@@ -179,15 +179,15 @@ static enum am_rc superstate(struct am_hsm* hsm, const struct am_event *event) {
 static enum am_rc substate_a(struct am_hsm* hsm, const struct am_event *event) {
     switch (event->id) {
     case AM_EVT_ENTRY:
-        am_printf("substate_a entry\n");
+        printf("substate_a entry\n");
         return am_hsm_handled(hsm);
 
     case AM_EVT_EXIT:
-        am_printf("substate_a exit\n");
+        printf("substate_a exit\n");
         return am_hsm_handled(hsm);
 
     case EVT_B:
-        am_printf("substate_a got EVT_B\n");
+        printf("substate_a got EVT_B\n");
         return am_hsm_tran(hsm, substate_b);
     }
     return am_hsm_super(hsm, superstate);
@@ -196,15 +196,15 @@ static enum am_rc substate_a(struct am_hsm* hsm, const struct am_event *event) {
 static enum am_rc substate_b(struct am_hsm* hsm, const struct am_event *event) {
     switch (event->id) {
     case AM_EVT_ENTRY:
-        am_printf("substate_b entry\n");
+        printf("substate_b entry\n");
         return am_hsm_handled(hsm);
 
     case AM_EVT_EXIT:
-        am_printf("substate_b exit\n");
+        printf("substate_b exit\n");
         return am_hsm_handled(hsm);
 
     case EVT_A:
-        am_printf("substate_b got EVT_A\n");
+        printf("substate_b got EVT_A\n");
         return am_hsm_tran(hsm, substate_a);
     }
     return am_hsm_super(hsm, superstate);
