@@ -170,18 +170,17 @@ void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id) {
     am_event_crit_exit();
 }
 
-bool am_event_async_post(
+bool am_event_async_post_unsafe(
     struct am_event_async_hub* hub,
     int dest_id,
     const struct am_event* event,
     struct am_event_queue_policy policy
 ) {
+    AM_ASSERT(hub);
     AM_ASSERT(dest_id >= 0);
     AM_ASSERT(dest_id < AM_EVT_HANDLERS_NUM_MAX);
     AM_ASSERT(event);
     AM_ASSERT(event->id >= AM_EVT_USER);
-
-    am_event_crit_enter();
 
     struct am_event_async_handler* handler = &hub->handlers[dest_id];
     AM_ASSERT(handler->fn);
@@ -190,6 +189,19 @@ bool am_event_async_post(
     if (!ok && (event->ref_counter == 0)) {
         am_event_free_unsafe(hub->alloc, event);
     }
+
+    return ok;
+}
+
+bool am_event_async_post(
+    struct am_event_async_hub* hub,
+    int dest_id,
+    const struct am_event* event,
+    struct am_event_queue_policy policy
+) {
+    am_event_crit_enter();
+
+    bool ok = am_event_async_post_unsafe(hub, dest_id, event, policy);
 
     am_event_crit_exit();
 

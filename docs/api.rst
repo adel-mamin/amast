@@ -249,6 +249,8 @@ The source code of the corresponding header file is in `event.h <https://github.
 
 .. doxygenfunction:: am_event_async_post
 
+.. doxygenfunction:: am_event_async_post_unsafe
+
 .. doxygenfunction:: am_event_queue_get_nbusy_unsafe
 
 .. doxygenfunction:: am_event_queue_get_nfree_min
@@ -327,10 +329,6 @@ The source code of the corresponding header file is in `timer.h <https://github.
 .. doxygenfunction:: am_timer_event_create
 
 .. doxygenfunction:: am_timer_event_create_x
-
-.. doxygenfunction:: am_timer_tick_iterator_init
-
-.. doxygenfunction:: am_timer_tick_iterator_next
 
 .. doxygenfunction:: am_timer_arm
 

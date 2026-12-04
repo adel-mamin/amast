@@ -23,8 +23,7 @@ Key Features
 2. **Tick-Based Operation**:
 
    - Timers operate on a tick-based system, updated with
-     :cpp:func:`am_timer_tick_iterator_init` and
-     :cpp:func:`am_timer_tick_iterator_next`.
+     `am_timer_tick()`.
    - Multiple tick rates can be applied to different instances of
      ```struct am_timer``.
 

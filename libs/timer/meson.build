@@ -33,7 +33,7 @@ libtimer = library(
 )
 
 libtimer_dep = declare_dependency(
-    link_with: [libslist],
+    link_with: [libdlist],
     sources: timer_src,
     include_directories : inc)
 
@@ -42,7 +42,7 @@ libraries += libtimer
 if unit_test
     e = executable(
         'timer',
-        ['timer.c', 'test.c', slist_src],
+        ['timer.c', 'test.c', dlist_src],
         dependencies : [
             libonesize_dep,
             libevent_dep,

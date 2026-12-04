@@ -263,6 +263,26 @@ bool am_event_async_post(
 );
 
 /**
+ * Post event to a specific event handler (unsafe version).
+ *
+ * Same semantics as am_event_async_post(), but the caller must
+ * have entered the event critical section before calling this function.
+ *
+ * @param hub      asynchronous event hub
+ * @param dest_id  destination event handler ID
+ * @param event    input event
+ * @param policy   event queue posting policy
+ *
+ * @return true on success, false otherwise
+ */
+bool am_event_async_post_unsafe(
+    struct am_event_async_hub* hub,
+    int dest_id,
+    const struct am_event* event,
+    struct am_event_queue_policy policy
+);
+
+/**
  * Publish event to subscribed event handlers.
  *
  * This function delivers @p event to all event handlers subscribed to the

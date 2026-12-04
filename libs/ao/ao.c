@@ -303,17 +303,38 @@ bool am_ao_event_enqueue_unsafe(
 }
 
 static void timer_event_proc(void* ctx, struct am_timer_event* event) {
-    (void)ctx;
-    void* owner = AM_CAST(struct am_timer_event_x*, event)->ctx;
-    if (owner) {
-        am_ao_post_fifo(owner, &event->event);
+    AM_ASSERT(am_event_is_static(&event->event));
+
+    struct am_ao* ao = AM_CAST(struct am_timer_event_x*, event)->ctx;
+
+    if (ao) {
+        struct am_ao_state* me = &am_ao_state_;
+        struct am_event_queue_policy policy = {.lifo = 0, .margin = 0};
+
+        AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->init_called));
+        AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->running));
+        AM_ASSERT(am_ao_prio_is_valid(ao->prio));
+        AM_ASSERT(ao->prio.ao < AM_EVT_HANDLERS_NUM_MAX);
+        AM_ASSERT(me->async_hub.handlers[ao->prio.ao].ctx == ao);
+
+        bool posted = am_event_async_post_unsafe(
+            &me->async_hub, ao->prio.ao, &event->event, policy
+        );
+        AM_ASSERT(posted);
     } else {
+        struct am_timer* timer = ctx;
+
+        timer->cfg.crit_enter();
+
+        /* Publication tolerates concurrent unregistration. */
         am_ao_publish(&event->event);
+
+        timer->cfg.crit_exit();
     }
 }
 
 void am_ao_timer_tick(struct am_timer* timer) {
-    am_timer_tick(timer, timer_event_proc, /*ctx=*/NULL);
+    am_timer_tick(timer, timer_event_proc, timer);
 }
 
 void am_ao_stop(struct am_ao* ao) {

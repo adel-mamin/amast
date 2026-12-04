@@ -153,21 +153,6 @@ static void progress_init(struct progress* me, struct am_timer* timer) {
     me->progress = am_timer_event_create_x(EVT_PROGRESS_TICK, &me->ao);
 }
 
-static void ticker_task(void* param) {
-    struct am_timer* timer = param;
-
-    am_timer_tick_iterator_init(timer);
-    struct am_timer_event* fired = NULL;
-    while ((fired = am_timer_tick_iterator_next(timer)) != NULL) {
-        void* owner = AM_CAST(struct am_timer_event_x*, fired)->ctx;
-        if (owner) {
-            am_ao_post_fifo(owner, &fired->event);
-        } else {
-            am_ao_publish(&fired->event);
-        }
-    }
-}
-
 static void job_task(const void* param) {
     static struct am_event success = {.id = EVT_FORK_SUCCESS};
     static struct am_event failure = {.id = EVT_FORK_FAILURE};
@@ -268,16 +253,14 @@ int main(int argc, const char* argv[]) {
         }
     );
 
-    am_task_start(&(struct am_task_cfg){
-        .name = "ticker",
-        .prio = AM_PRIO_MIN,
-        .stack = NULL,
-        .stack_size = 0,
-        .init_fn = NULL,
-        .entry_fn = ticker_task,
-        .flags = AM_TASK_FLAG_WAIT_INIT,
-        .arg = &timer
+    int ticker = am_ticker_create(&(struct am_ticker_cfg){
+        .name = "timebase_ms",
+        .timebase = AM_TIMEBASE_MS,
+        .tick_cb = am_ao_timer_tick_cb,
+        .ctx = &timer,
+        .priority_hint = AM_PRIO_MIN,
     });
+    am_ticker_start(ticker);
 
     am_task_start(&(struct am_task_cfg){
         .name = "job",
@@ -291,6 +274,8 @@ int main(int argc, const char* argv[]) {
     });
 
     am_ao_run();
+
+    am_ticker_stop(ticker);
 
     am_ao_global_deinit();
 
