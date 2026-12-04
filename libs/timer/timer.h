@@ -54,12 +54,14 @@ struct am_timer {
     struct am_dlist events[2];
     /** Timer configuration. */
     struct am_timer_cfg cfg;
+
     /** Index of list for the next tick. */
     uint8_t next : 1;
     /** Tick processing in progress. */
     uint8_t ticking : 1;
+
     /** Safety net to catch a missing am_timer_init() call. */
-    uint8_t init_called : 1;
+    bool init_called;
 };
 
 /** Timer event. */

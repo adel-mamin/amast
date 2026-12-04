@@ -324,12 +324,12 @@ static void timer_event_proc(void* ctx, struct am_timer_event* event) {
     } else {
         struct am_timer* timer = ctx;
 
-        timer->cfg.crit_enter();
+        timer->cfg.crit_exit();
 
         /* Publication tolerates concurrent unregistration. */
         am_ao_publish(&event->event);
 
-        timer->cfg.crit_exit();
+        timer->cfg.crit_enter();
     }
 }
 

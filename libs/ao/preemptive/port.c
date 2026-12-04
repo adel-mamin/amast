@@ -56,7 +56,6 @@ static void am_ao_task_init(void* param) {
     AM_ASSERT(param);
 
     struct am_ao* ao = (struct am_ao*)param;
-    ao->task_id = am_task_get_own_id();
 
     AM_ATOMIC_STORE_N(&ao->running, true);
 

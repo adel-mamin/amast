@@ -702,13 +702,24 @@ static inline bool am_ao_prio_is_valid(struct am_ao_prio prio) {
 /**
  * Process timer tick and deliver expired timer events.
  *
+ * The timer must use the same critical section as the active
+ * object library.
+ *
  * All timer events armed in the timer must be of type
  * struct am_timer_event_x. The context pointer of each timer event
  * must point to the recipient active object or be NULL.
  *
  * If the context pointer is not NULL, the expired timer event is
- * posted to the recipient active object using am_ao_post_fifo().
- * Otherwise, the event is published using am_ao_publish().
+ * posted to the recipient active object with the critical section
+ * entered. Expiration and delivery are atomic with respect to
+ * am_timer_disarm().
+ *
+ * Otherwise, the critical section is temporarily exited and the
+ * event is published using am_ao_publish(). An expiration already
+ * in progress may be published after the timer event is disarmed.
+ *
+ * Private timer events must be disarmed before their recipient
+ * active object is stopped.
  *
  * @param timer  the timer
  */
