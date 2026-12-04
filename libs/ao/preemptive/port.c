@@ -57,9 +57,16 @@ static void am_ao_task_init(void* param) {
 
     struct am_ao* ao = (struct am_ao*)param;
 
+    struct am_ao_state* me = &am_ao_state_;
+    int task_id = am_task_get_own_id();
+
+    me->crit_enter();
+
+    AM_ATOMIC_STORE_N(&ao->task_id, task_id);
     AM_ATOMIC_STORE_N(&ao->running, true);
 
-    struct am_ao_state* me = &am_ao_state_;
+    me->crit_exit();
+
     am_event_async_register_with_id(
         &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->prio.ao
     );
@@ -88,7 +95,7 @@ static void am_ao_stop_(struct am_ao* ao) {
 
     me->aos[ao->prio.ao] = NULL;
 
-    ao->init_called = false;
+    AM_ATOMIC_STORE_N(&ao->init_called, false);
     AM_ATOMIC_STORE_N(&ao->running, false);
 
     if (1 == AM_ATOMIC_FETCH_ADD(&me->aos_count, -1)) {
@@ -155,15 +162,19 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     ao->prio = cfg->prio;
     ao->name = cfg->name;
     ao->init_event = cfg->init_event;
+    ao->stop_requested = false;
+    AM_ATOMIC_STORE_N(&ao->task_id, AM_TASK_ID_NONE);
+
+    me->crit_enter();
 
     AM_ASSERT(NULL == me->aos[cfg->prio.ao]);
     me->aos[cfg->prio.ao] = ao;
 
     AM_ATOMIC_FETCH_ADD(&me->aos_count, 1);
 
-    ao->stop_requested = false;
+    me->crit_exit();
 
-    ao->task_id = am_task_start(&(struct am_task_cfg){
+    (void)am_task_start(&(struct am_task_cfg){
         .name = cfg->name,
         .prio = cfg->prio.task,
         .stack = cfg->stack,
@@ -177,10 +188,11 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
 void am_ao_notify(const struct am_ao* ao) {
     AM_ASSERT(ao);
-    if (AM_TASK_ID_NONE == ao->task_id) {
+    int task_id = AM_ATOMIC_LOAD_N(&ao->task_id);
+    if (AM_TASK_ID_NONE == task_id) {
         return;
     }
-    am_task_notify(ao->task_id);
+    am_task_notify(task_id);
 }
 
 void am_ao_notify_unsafe(const struct am_ao* ao) { am_ao_notify(ao); }
@@ -188,12 +200,22 @@ void am_ao_notify_unsafe(const struct am_ao* ao) { am_ao_notify(ao); }
 int am_ao_get_own_prio(void) {
     int task_id = am_task_get_own_id();
     AM_ASSERT(AM_TASK_ID_MAIN != task_id);
+    AM_ASSERT(AM_TASK_ID_NONE != task_id);
     struct am_ao_state* me = &am_ao_state_;
+    int prio = AM_PRIO_INVALID;
+
+    me->crit_enter();
+
     for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
         struct am_ao* ao = me->aos[i];
-        if (ao && ao->task_id == task_id) {
-            return ao->prio.ao;
+        if (ao && AM_ATOMIC_LOAD_N(&ao->task_id) == task_id) {
+            prio = ao->prio.ao;
+            break;
         }
     }
-    AM_ASSERT(0);
+
+    me->crit_exit();
+
+    AM_ASSERT(AM_PRIO_INVALID != prio);
+    return prio;
 }

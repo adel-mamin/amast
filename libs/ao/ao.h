@@ -637,7 +637,8 @@ void am_ao_crash_dump_event_queues_unsafe(
 /**
  * Log last event of every active object.
  *
- * Used for debugging.
+ * Used for debugging. The caller must prevent concurrent active object
+ * start and stop operations and keep the active objects valid.
  *
  * @param log  the logging callback
  */
@@ -664,6 +665,8 @@ int am_ao_get_count(void);
 
 /**
  * Get active object own priority level.
+ *
+ * Call from the active object context with the critical section exited.
  *
  * @return the priority level
  */
@@ -702,6 +705,9 @@ static inline bool am_ao_prio_is_valid(struct am_ao_prio prio) {
 /**
  * Process timer tick and deliver expired timer events.
  *
+ * The timer must use the same critical section callbacks as the
+ * active object library. The caller must not hold that critical section.
+ *
  * The timer must use the same critical section as the active
  * object library.
  *
@@ -718,8 +724,8 @@ static inline bool am_ao_prio_is_valid(struct am_ao_prio prio) {
  * event is published using am_ao_publish(). An expiration already
  * in progress may be published after the timer event is disarmed.
  *
- * Private timer events must be disarmed before their recipient
- * active object is stopped.
+ * Keep the event storage and delivery context valid until all
+ * in-flight callbacks and queued event processing have completed.
  *
  * @param timer  the timer
  */

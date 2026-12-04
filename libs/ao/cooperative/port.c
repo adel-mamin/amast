@@ -65,7 +65,7 @@ static void am_ao_stop_(struct am_ao* ao) {
     struct am_ao_state* me = &am_ao_state_;
 
     AM_ASSERT(ao->stop_requested);
-    AM_ASSERT(me->aos_count);
+    AM_ASSERT(AM_ATOMIC_LOAD_N(&me->aos_count));
 
     if (ao->user_deinit_handler) {
         me->running_ao_prio = ao->prio;
@@ -83,21 +83,27 @@ static void am_ao_stop_(struct am_ao* ao) {
 
     me->aos[ao->prio.ao] = NULL;
 
-    ao->init_called = false;
+    AM_ATOMIC_STORE_N(&ao->init_called, false);
     AM_ATOMIC_STORE_N(&ao->running, false);
 
-    --me->aos_count;
+    AM_ATOMIC_FETCH_ADD(&me->aos_count, -1);
 
     me->crit_exit();
 }
 
-bool am_ao_step(void) {
+static void am_ao_init_wait(void) {
     struct am_ao_state* me = &am_ao_state_;
 
     bool init_complete = AM_ATOMIC_EXCHANGE_N(&me->init_complete, true);
     if (!init_complete) {
         am_task_init_wait();
     }
+}
+
+bool am_ao_step(void) {
+    struct am_ao_state* me = &am_ao_state_;
+
+    am_ao_init_wait();
 
     bool dispatched = false;
     do {
@@ -168,11 +174,15 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     ao->name = cfg->name;
     ao->task_id = am_task_get_own_id();
 
+    me->crit_enter();
+
     AM_ASSERT(NULL == me->aos[cfg->prio.ao]);
     me->aos[cfg->prio.ao] = ao;
-    ++me->aos_count;
+    AM_ATOMIC_FETCH_ADD(&me->aos_count, 1);
 
     AM_ATOMIC_STORE_N(&ao->running, true);
+
+    me->crit_exit();
 
     me->running_ao_prio = ao->prio;
 
