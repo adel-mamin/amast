@@ -106,20 +106,14 @@
 #define AM_EVENT_HAS_USER_ID(event) \
     (((const struct am_event*)(event))->id >= AM_EVT_USER)
 
-/** Number of bits reserved for event reference counter. */
-#define AM_EVENT_REF_COUNTER_BITS 7
-
 /** Number of bits reserved for number of pools. */
 #define AM_EVENT_POOL_INDEX_BITS 5
 
 /** Number of bits reserved for least significant bits of event ID. */
-#define AM_EVENT_ID_LSW_BITS 4
+#define AM_EVENT_ID_LSW_BITS 3
 
-/** Event reference counter bit mask. */
-#define AM_EVENT_REF_COUNTER_MASK \
-    ((1U << (unsigned)AM_EVENT_REF_COUNTER_BITS) - 1U)
 /** Maximum value of reference counter. */
-#define AM_EVENT_REF_COUNTER_MAX AM_EVENT_REF_COUNTER_MASK
+#define AM_EVENT_REF_COUNTER_MAX UINT8_MAX
 
 /** Event ID least significant word bit mask. */
 #define AM_EVENT_ID_LSW_MASK ((1U << (unsigned)AM_EVENT_ID_LSW_BITS) - 1U)
@@ -130,18 +124,18 @@
 /** Event descriptor. */
 struct am_event {
     /** event ID */
-    uint32_t id : 16;
+    uint16_t id;
 
     /** reference counter */
-    uint32_t ref_counter : AM_EVENT_REF_COUNTER_BITS; /* 7 bits */
+    uint8_t ref_counter;
     /** if set to zero, then event is not event pool allocated */
-    uint32_t pool_index_plus_one : AM_EVENT_POOL_INDEX_BITS; /* 5 bits */
+    uint8_t pool_index_plus_one : AM_EVENT_POOL_INDEX_BITS; /* 5 bits */
     /**
      * Least significant bits of id for event pool allocated events.
      * Used for sanity checks.
      */
-    uint32_t id_lsw : AM_EVENT_ID_LSW_BITS; /* 4 bits */
-};
+    uint8_t id_lsw : AM_EVENT_ID_LSW_BITS; /* 3 bits */
+} AM_ALIGNED(4);
 
 /** To use with AM_ALIGNOF() macro. */
 typedef struct am_event am_event_t;

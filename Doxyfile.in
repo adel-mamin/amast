@@ -24,11 +24,10 @@ EXCLUDE_SYMBOLS        = AM_POOL_BLOCK_SIZEOF \
                          AM_POOL_BLOCK_ALIGNMENT \
                          _POSIX_C_SOURCE \
                          _GNU_SOURCE \
-                         AM_EVENT_REF_COUNTER_BITS \
-                         AM_EVENT_REF_COUNTER_MASK \
                          AM_EVENT_POOL_INDEX_BITS \
                          AM_EVENT_POOL_INDEX_MASK \
                          AM_EVENT_ID_LSW_BITS \
                          AM_EVENT_ID_LSW_MASK \
                          AM_FILE_NAME \
-                         AM_STRINGIFY
+                         AM_STRINGIFY \
+                         AM_ALIGNED

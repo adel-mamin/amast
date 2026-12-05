@@ -33,6 +33,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Move priority constants to `pal.h`
 - Rework posix and libuv PAL
 - Rework timer tick API implementation
+- Rework `struct am_event`
 
 ### Fixed
 
