@@ -347,6 +347,42 @@ static void test_mutex_lifecycle(void) {
     am_pal_global_deinit();
 }
 
+struct mutex_create_ctx {
+    int id;
+};
+
+/* Hold the allocated mutex until both workers have created theirs. */
+static void mutex_create_worker(void* arg) {
+    struct mutex_create_ctx* ctx = arg;
+    int id = am_mutex_create();
+    assert(id > 0);
+    set_value(&ctx->id, id);
+    am_task_wait(am_task_get_own_id());
+    am_mutex_lock(id);
+    am_mutex_unlock(id);
+    am_mutex_destroy(id);
+}
+
+/* Concurrent allocations must select distinct mutex descriptors. */
+static void test_concurrent_mutex_create(void) {
+    begin();
+    struct mutex_create_ctx a = {0};
+    struct mutex_create_ctx b = {0};
+    int ta = start_task(NULL, mutex_create_worker, &a, AM_TASK_FLAG_WAIT_INIT);
+    int tb = start_task(NULL, mutex_create_worker, &b, AM_TASK_FLAG_WAIT_INIT);
+    am_task_init_wait();
+
+    uint32_t start = am_time_get_ms();
+    while (get_value(&a.id) == 0 || get_value(&b.id) == 0) {
+        assert((uint32_t)(am_time_get_ms() - start) < 5000U);
+        am_sleep_ms(1);
+    }
+    assert(get_value(&a.id) != get_value(&b.id));
+    am_task_notify(ta);
+    am_task_notify(tb);
+    am_pal_global_deinit();
+}
+
 static void idle_worker(void* arg) {
     struct notify_ctx* ctx = arg;
     am_task_wait(am_task_get_own_id());
@@ -537,6 +573,7 @@ int main(void) {
     RUN(test_deinit_before_barrier);
     RUN(test_ping_pong);
     RUN(test_mutex_lifecycle);
+    RUN(test_concurrent_mutex_create);
     test_mutual_exclusion(true);
     test_mutual_exclusion(false);
     RUN(test_idle);
