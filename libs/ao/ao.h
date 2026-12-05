@@ -448,6 +448,10 @@ void am_ao_init(
  * active object starts. All events received by the active
  * object are dispatched to the FSM.
  *
+ * The FSM is automatically deinitialized using am_fsm_deinit
+ * during active object termination, before its event queue
+ * is deinitialized.
+ *
  * The @p fsm must remain valid for the lifetime of the active object.
  *
  * See am_ao_init() for the initialization restrictions.
@@ -468,6 +472,10 @@ static inline void am_ao_init_fsm(struct am_ao* ao, struct am_fsm* fsm) {
  * The HSM is started by the active object library when the
  * active object starts. All events received by the active
  * object are dispatched to the HSM.
+ *
+ * The HSM is automatically deinitialized using am_hsm_deinit
+ * during active object termination, before its event queue
+ * is deinitialized.
  *
  * The @p hsm must remain valid for the lifetime of the active object.
  *
@@ -557,9 +565,12 @@ void am_ao_global_deinit(void);
 /**
  * Subscribe active object to @p event ID.
  *
- * The @p event ID must be smaller than the number of elements
- * in the array of active object subscribe lists provided to
- * am_event_async_init().
+ * The @p event ID must be greater than or equal to #AM_EVT_USER.
+ *
+ * The difference between @p event and #AM_EVT_USER is used as
+ * an index into the array of subscription lists configured through
+ * am_event_async_cfg::subscriptions. The index must be smaller
+ * than am_event_async_cfg::subscription_count.
  *
  * @param ao     active object to subscribe
  * @param event  the event ID to subscribe to
@@ -569,9 +580,10 @@ void am_ao_subscribe(const struct am_ao* ao, uint16_t event);
 /**
  * Unsubscribe active object from @p event ID.
  *
- * The @p event ID must be smaller than the number of elements
- * in the array of active object subscribe lists provided to
- * am_event_async_init().
+ * The same event ID restrictions as for am_ao_subscribe() apply.
+ *
+ * Unsubscribing does not remove events already posted to the
+ * active object's event queue.
  *
  * @param ao     active object to unsubscribe
  * @param event  the event ID to unsubscribe from
@@ -604,11 +616,14 @@ bool am_ao_step(void);
 /**
  * Run active objects until all active objects are stopped.
  *
+ * Waits for completion of PAL task initialization and releases
+ * tasks waiting on the initialization barrier, even if no active
+ * objects have been started.
+ *
  * In cooperative mode, repeatedly calls am_ao_step() until
  * all active objects are stopped.
  *
- * In preemptive mode, releases active object tasks for execution
- * and blocks until all active objects are stopped.
+ * In preemptive mode, blocks until all active objects are stopped.
  *
  * The function is available in both cooperative and preemptive modes.
  */
@@ -654,9 +669,15 @@ void am_ao_crash_dump_event_queues_unsafe(
 void am_ao_log_last_events(void (*log)(const char* name, uint16_t event));
 
 /**
- * Get number of running active objects.
+ * Get number of started active objects.
  *
- * @return the number of running active objects.
+ * Includes active objects undergoing initialization or termination.
+ * An active object is counted until its termination is complete,
+ * including deinitialization of its event queue.
+ *
+ * Thread safe.
+ *
+ * @return the number of started but not yet terminated active objects
  */
 int am_ao_get_count(void);
 
@@ -705,9 +726,6 @@ static inline bool am_ao_prio_is_valid(struct am_ao_prio prio) {
  * The timer must use the same critical section callbacks as the
  * active object library. The caller must not hold that critical section.
  *
- * The timer must use the same critical section as the active
- * object library.
- *
  * All timer events armed in the timer must be of type
  * struct am_timer_event_x. The context pointer of each timer event
  * must point to the recipient active object or be NULL.
@@ -717,12 +735,19 @@ static inline bool am_ao_prio_is_valid(struct am_ao_prio prio) {
  * entered. Expiration and delivery are atomic with respect to
  * am_timer_disarm().
  *
- * Otherwise, the critical section is temporarily exited and the
- * event is published using am_ao_publish(). An expiration already
- * in progress may be published after the timer event is disarmed.
+ * Private timer events must be disarmed before their recipient
+ * active object is unregistered. This can be done in the active
+ * object's deinitialization handler.
  *
- * Keep the event storage and delivery context valid until all
- * in-flight callbacks and queued event processing have completed.
+ * If the timer event's context pointer is NULL, the critical section is
+ * temporarily exited and the event is published using am_ao_publish(). An
+ * expiration already in progress may be published after the timer event is
+ * disarmed.
+ *
+ * Disarming a timer event does not remove it from event queues.
+ *
+ * Keep the timer event storage and delivery context valid until all
+ * in-flight deliveries and queued event processing have completed.
  *
  * @param timer  the timer
  */
