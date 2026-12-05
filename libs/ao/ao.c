@@ -194,7 +194,9 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
     am_event_async_init(&me->async_hub, &cfg->async);
 }
 
-void am_ao_global_deinit(void) {}
+void am_ao_global_deinit(void) {
+    AM_ASSERT(0 == am_ao_get_count());
+}
 
 typedef void (*log_fn)(
     const char* name, int i, int len, int cap, const struct am_event* event
@@ -305,6 +307,14 @@ static void timer_event_proc(void* ctx, struct am_timer_event* event) {
 }
 
 void am_ao_timer_tick(struct am_timer* timer) {
+    AM_ASSERT(timer);
+    AM_ASSERT(timer->init_called);
+
+    const struct am_ao_state* me = &am_ao_state_;
+
+    AM_ASSERT(timer->cfg.crit_enter == me->crit_enter);
+    AM_ASSERT(timer->cfg.crit_exit == me->crit_exit);
+
     am_timer_tick(timer, timer_event_proc, timer);
 }
 
