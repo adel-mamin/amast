@@ -82,13 +82,21 @@ extern "C" {
 /**
  * PAL initialization.
  *
+ * Call before using PAL synchronization, task, ticker or synchronized
+ * logging APIs. Serialize initialization and deinitialization.
+ *
  * @param arg  platform specific handler. Can be NULL.
  *
  * @return Platform specific handler. Can be NULL.
  */
 void* am_pal_global_init(void* arg);
 
-/** PAL de-initialization. */
+/**
+ * PAL de-initialization.
+ *
+ * Stop tickers and task producers first. Ensure all remaining tasks can
+ * finish. Do not access PAL resources after deinitialization.
+ */
 void am_pal_global_deinit(void);
 
 /**
@@ -144,6 +152,9 @@ void am_mutex_unlock(int mutex);
 /**
  * Destroy mutex.
  *
+ * The caller must ensure that the mutex is unlocked and has no users
+ * or waiters, and that no new users can access it.
+ *
  * @param mutex  the mutex ID returned by am_mutex_create()
  */
 void am_mutex_destroy(int mutex);
@@ -192,16 +203,24 @@ struct am_task_cfg {
 int am_task_start(struct am_task_cfg* cfg);
 
 /**
- * Wake up PAL task.
+ * Notify PAL task.
  *
- * @param task_id  task ID returned by am_task_start()
+ * A notification remains pending until consumed by am_task_wait().
+ * Multiple pending notifications may coalesce into one notification.
+ *
+ * @param task_id  task ID returned by am_task_start() or #AM_TASK_ID_MAIN
  */
 void am_task_notify(int task_id);
 
 /**
- * Block PAL task till am_task_notify() is called.
+ * Wait for and consume a pending task notification.
  *
- * @param task_id  the task ID returned by am_task_start()
+ * Returns immediately if a notification is already pending.
+ * Otherwise, blocks until a notification is received.
+ * The calling task must be the task identified by @p task_id,
+ * or use #AM_TASK_ID_NONE for the calling task.
+ *
+ * @param task_id  the task ID returned by am_task_start() or #AM_TASK_ID_MAIN
  */
 void am_task_wait(int task_id);
 
@@ -216,7 +235,11 @@ int am_task_get_own_id(void);
  * Block until all tasks are ready to run.
  *
  * Prevents using tasks before they are ready to run.
- * To be run once at the start of tasks created with am_task_start() API.
+ *
+ * The main task opens the startup gate
+ * after all tasks with #AM_TASK_FLAG_WAIT_INIT have reached it. Tasks
+ * with that flag wait automatically before entering their entry functions.
+ * Once opened, the gate remains open until PAL deinitialization.
  */
 void am_task_init_wait(void);
 
@@ -263,12 +286,14 @@ uint32_t am_time_get_ms_from_ticks(int timebase, uint32_t ticks);
  * Sleep for given number of ticks from the given ticker identifier.
  *
  * @param timebase  timebase
- * @param ticks   ticks to sleep. Sleep forever, if ticks < 0.
+ * @param ticks   ticks to sleep
  */
 void am_sleep_ticks(int timebase, uint32_t ticks);
 
 /**
  * Sleep till the given number of ticks from the given ticker identifier.
+ *
+ * Deadlines interpreted as already passed return immediately.
  *
  * @param timebase  timebase
  * @param ticks   sleep till this ticks value
@@ -278,7 +303,7 @@ void am_sleep_till_ticks(int timebase, uint32_t ticks);
 /**
  * Sleep for given number of milliseconds.
  *
- * @param ms  milliseconds to sleep. Sleep forever, if ms < 0.
+ * @param ms  milliseconds to sleep
  */
 void am_sleep_ms(uint32_t ms);
 
@@ -397,6 +422,11 @@ void am_ticker_start(int ticker_id);
 
 /**
  * Stop periodic ticking.
+ *
+ * May block until the ticker task and any in-progress callback have completed.
+ * Do not call from the ticker itself.
+ * Call after the startup gate has opened, and serialize ticker lifecycle
+ * operations with PAL deinitialization.
  *
  * @param ticker_id  ticker ID returned by am_ticker_create()
  */
