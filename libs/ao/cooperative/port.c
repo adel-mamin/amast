@@ -152,6 +152,8 @@ bool am_ao_step(void) {
 }
 
 void am_ao_run(void) {
+    am_ao_init_wait();
+
     while (am_ao_get_count() > 0) {
         am_ao_step();
     }
