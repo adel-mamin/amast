@@ -421,15 +421,21 @@ void am_task_wait(int task_id) {
 
 int am_mutex_create(void) {
     int mutex = -1;
+
+    am_tasks_lock();
+
     for (int i = 0; i < AM_COUNTOF(am_mutexes_); ++i) {
         struct am_mutex* me = &am_mutexes_[i];
         if (!me->valid) {
             mutex = i;
-            me->valid = true;
             am_mutex_init(&me->mutex);
+            me->valid = true;
             break;
         }
     }
+
+    am_tasks_unlock();
+
     AM_ASSERT(mutex >= 0);
 
     return am_pal_id_from_index(mutex);
@@ -456,17 +462,25 @@ void am_mutex_unlock(int mutex) {
 void am_mutex_destroy(int mutex) {
     int index = am_pal_index_from_id(mutex);
     AM_ASSERT(index < AM_COUNTOF(am_mutexes_));
+
+    am_tasks_lock();
+
     AM_ASSERT(am_mutexes_[index].valid);
 
     int rc = pthread_mutex_destroy(&am_mutexes_[index].mutex);
     AM_ASSERT(0 == rc);
     am_mutexes_[index].valid = false;
+
+    am_tasks_unlock();
 }
 
 uint32_t am_time_get_ms(void) {
     struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    long ms = (ts.tv_sec * 1000) + (ts.tv_nsec / 1000000);
+    int rc = clock_gettime(CLOCK_MONOTONIC, &ts);
+    AM_ASSERT(0 == rc);
+    uint64_t ms =
+        ((uint64_t)ts.tv_sec * 1000U) + ((uint64_t)ts.tv_nsec / 1000000U);
+
     return (uint32_t)ms;
 }
 
@@ -501,27 +515,22 @@ void am_sleep_ms(uint32_t ms) {
         .tv_sec = ms / 1000,             /**< convert ms -> s */
         .tv_nsec = (ms % 1000) * 1000000 /**< remaining ms -> ns */
     };
-    nanosleep(&ts, /*rmtp=*/NULL);
+
+    int rc = 0;
+    do {
+        rc = nanosleep(&ts, &ts);
+    } while (rc == -1 && errno == EINTR);
+    AM_ASSERT(0 == rc);
 }
 
-void am_sleep_till_ms(uint32_t ms) {
-    uint32_t now_ms = am_time_get_ms();
-    int32_t sleep_ms = (int32_t)(ms - now_ms);
-    if (sleep_ms <= 0) {
-        return;
-    }
-    uint32_t sleep_us = (uint32_t)sleep_ms * 1000;
-    usleep(sleep_us);
-}
+void am_sleep_till_ms(uint32_t ms) { am_sleep_till_ticks(AM_TIMEBASE_MS, ms); }
 
 void am_sleep_till_ticks(int timebase, uint32_t ticks) {
     uint32_t now_ticks = am_time_get_ticks(timebase);
-    int32_t sleep_ticks = (int32_t)(ticks - now_ticks);
-    if (sleep_ticks <= 0) {
-        return;
+    uint32_t delay = ticks - now_ticks;
+    if (delay != 0 && delay <= UINT32_MAX / 2) {
+        am_sleep_ticks(timebase, delay);
     }
-    useconds_t sleep_us = (useconds_t)sleep_ticks * 1000UL;
-    usleep(sleep_us);
 }
 
 int am_vprintf(const char* fmt, va_list args) {
@@ -598,8 +607,12 @@ void* am_pal_global_init(void* arg) {
     return NULL;
 }
 
+static void am_ticker_deinit(void);
+
 void am_pal_global_deinit(void) {
     AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
+
+    am_ticker_deinit();
 
     am_tasks_lock();
 
@@ -738,7 +751,8 @@ static void am_ticker_task(void* arg) {
     AM_ASSERT(ticker->cfg.tick_cb);
 
     struct timespec next;
-    clock_gettime(CLOCK_MONOTONIC, &next);
+    int ret = clock_gettime(CLOCK_MONOTONIC, &next);
+    AM_ASSERT(0 == ret);
 
     while (AM_ATOMIC_LOAD_N(&ticker->running)) {
         timespec_add_ns(&next, ticker->period_ns);
@@ -752,6 +766,7 @@ static void am_ticker_task(void* arg) {
             break;
         }
 
+        AM_ASSERT(0 == rc);
         ticker->cfg.tick_cb(ticker->cfg.ctx);
     }
 }
@@ -809,4 +824,12 @@ void am_ticker_stop(int ticker_id) {
     ticker->task_id = AM_TASK_ID_NONE;
 
     am_tasks_unlock();
+}
+
+static void am_ticker_deinit(void) {
+    for (int i = 0; i < AM_COUNTOF(tickers); ++i) {
+        AM_ASSERT(!AM_ATOMIC_LOAD_N(&tickers[i].running));
+        AM_ASSERT(AM_TASK_ID_NONE == tickers[i].task_id);
+        memset(&tickers[i], 0, sizeof(tickers[i]));
+    }
 }
