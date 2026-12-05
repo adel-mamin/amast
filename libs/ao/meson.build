@@ -139,13 +139,22 @@ if pal_backend != 'stubs'
 
     foreach mode : ['cooperative', 'preemptive']
         ao_dep = mode == 'cooperative' ? libao_cooperative_dep : libao_preemptive_dep
-        foreach name : ['timer', 'empty']
+        foreach name : ['timer', 'empty', 'init_stop', 'crash_dump', 'timer_race']
             e = executable(
                 name + '_' + mode,
                 ['tests' / (name + '.c')],
+                c_args: (name == 'init_stop' and mode == 'preemptive') ? ['-DAM_TEST_PREEMPTIVE'] : [],
                 dependencies: [ao_dep, libpal_dep, libassert_dep],
                 include_directories: [include_directories('tests')])
             test(name + '_' + mode, e, suite: 'ao')
         endforeach
+        # Provide our own assertion hook for the optional negative test.
+        e = executable(
+            'timer_cfg_' + mode,
+            ['tests' / 'timer_cfg.c'],
+            dependencies: [ao_dep, libpal_dep],
+            include_directories: [include_directories('tests')])
+        test('timer_cfg_' + mode, e, suite: 'ao')
+        test('timer_cfg_invalid_' + mode, e, args: ['--invalid'], suite: 'ao')
     endforeach
 endif

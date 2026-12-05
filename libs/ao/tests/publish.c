@@ -40,7 +40,8 @@
 #include "pal/pal.h"
 
 #define AM_EVT_PUB AM_EVT_USER
-#define AM_AO_EVT_PUB_MAX (AM_EVT_PUB + 1)
+#define AM_EVT_QUIT (AM_EVT_USER + 1)
+#define AM_AO_EVT_PUB_MAX (AM_EVT_QUIT + 1)
 
 struct test_publish {
     struct am_hsm hsm;
@@ -51,15 +52,14 @@ struct test_publish {
 
 static struct test_publish m_publish;
 
-static const struct am_event* m_queue_publish[1];
-
-static char m_event_pool[1][16] AM_ALIGNED(AM_ALIGN_MAX);
-
 static enum am_rc publish_s(struct am_hsm* hsm, const struct am_event* event) {
     struct test_publish* me = AM_CONTAINER_OF(hsm, struct test_publish, hsm);
     switch (event->id) {
     case AM_EVT_PUB:
         me->log("s-PUB;");
+        return am_hsm_handled(hsm);
+    case AM_EVT_QUIT:
+        am_ao_stop(&me->ao);
         return am_hsm_handled(hsm);
     default:
         break;
@@ -73,6 +73,7 @@ static enum am_rc publish_initial(
     (void)event;
     struct test_publish* me = AM_CONTAINER_OF(hsm, struct test_publish, hsm);
     am_ao_subscribe(&me->ao, AM_EVT_PUB);
+    am_ao_subscribe(&me->ao, AM_EVT_QUIT);
     return am_hsm_tran(hsm, publish_s);
 }
 
@@ -95,6 +96,8 @@ static AM_PRINTF(1, 0) void publish_log(const char* fmt, ...) {
 
 static void test_publish(void) {
     am_pal_global_init(/*arg=*/NULL);
+
+    char m_event_pool[1][16] AM_ALIGNED(AM_ALIGN_MAX);
 
     struct am_event_alloc alloc;
     am_event_alloc_init(&alloc);
@@ -123,6 +126,8 @@ static void test_publish(void) {
 
     struct test_publish* me = &m_publish;
 
+    const struct am_event* m_queue_publish[1];
+
     am_ao_start(
         &me->ao,
         &(struct am_ao_cfg){
@@ -150,6 +155,11 @@ static void test_publish(void) {
     am_ao_step();
 
     AM_ASSERT('\0' == m_publish.log_buf[0]);
+
+    static const struct am_event quit = {.id = AM_EVT_QUIT};
+
+    am_ao_publish(&quit);
+    am_ao_step();
 
     am_ao_global_deinit();
 
