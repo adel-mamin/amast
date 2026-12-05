@@ -200,32 +200,6 @@ typedef void (*log_fn)(
     const char* name, int i, int len, int cap, const struct am_event* event
 );
 
-/** Event dump context */
-struct am_ao_event_dump_ctx {
-    struct am_ao* ao; /**< active object */
-    int queue_cap;    /**< queue capacity */
-    int event_index;  /**< event index */
-    int event_nbusy;  /**< number of events in the queue */
-    int event_ndump;  /**< number of events to dump */
-    log_fn log;       /**< logging callback */
-};
-
-static bool am_ao_event_dump_handle(void* ctx, const struct am_event* event) {
-    AM_ASSERT(ctx);
-    AM_ASSERT(event);
-
-    struct am_ao_event_dump_ctx* dump = ctx;
-    dump->log(
-        dump->ao->name,
-        dump->event_index,
-        dump->event_nbusy,
-        dump->queue_cap,
-        event
-    );
-
-    return true;
-}
-
 void am_ao_crash_dump_event_queues_unsafe(int num, log_fn log) {
     AM_ASSERT(num != 0);
     AM_ASSERT(log);
@@ -240,7 +214,7 @@ void am_ao_crash_dump_event_queues_unsafe(int num, log_fn log) {
         if (!ao) {
             continue;
         }
-        struct am_event_queue* q = &ao->event_queue;
+        const struct am_event_queue* q = &ao->event_queue;
         if (!am_event_queue_is_valid(q)) {
             continue;
         }
@@ -251,18 +225,15 @@ void am_ao_crash_dump_event_queues_unsafe(int num, log_fn log) {
             log(ao->name, 0, nbusy, cap, /*event=*/NULL);
             continue;
         }
+
         for (int j = 0; j < ndump; ++j) {
-            struct am_ao_event_dump_ctx ctx = {
-                .ao = ao,
-                .queue_cap = cap,
-                .event_index = j,
-                .event_nbusy = nbusy,
-                .event_ndump = ndump,
-                .log = log,
-            };
-            (void)am_event_queue_pop_front_with_cb(
-                q, am_ao_event_dump_handle, &ctx
-            );
+            const struct am_event* event = am_event_queue_peek_unsafe(q, j);
+
+            if (!event) {
+                break;
+            }
+
+            log(ao->name, j, nbusy, cap, event);
         }
     }
 }
