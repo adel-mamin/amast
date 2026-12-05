@@ -32,14 +32,14 @@ ao_src_preemptive = [files('preemptive' / 'port.c')]
 libao_cooperative = library(
     'ao_cooperative',
     [ao_src, ao_src_cooperative],
-    c_args : ['-fno-sanitize=all', '-Os', '-fno-trapv'],
+    c_args : ['-Os', '-fno-trapv'],
     include_directories: [inc, '.']
 )
 
 libao_preemptive = library(
     'ao_preemptive',
     [ao_src, ao_src_preemptive],
-    c_args : ['-fno-sanitize=all', '-Os', '-fno-trapv'],
+    c_args : ['-Os', '-fno-trapv'],
     include_directories: [inc, '.']
 )
 
@@ -136,4 +136,16 @@ if pal_backend != 'stubs'
         ],
         include_directories: [include_directories('tests')])
     test('stop_cooperative', e, suite: 'ao')
+
+    foreach mode : ['cooperative', 'preemptive']
+        ao_dep = mode == 'cooperative' ? libao_cooperative_dep : libao_preemptive_dep
+        foreach name : ['timer', 'empty']
+            e = executable(
+                name + '_' + mode,
+                ['tests' / (name + '.c')],
+                dependencies: [ao_dep, libpal_dep, libassert_dep],
+                include_directories: [include_directories('tests')])
+            test(name + '_' + mode, e, suite: 'ao')
+        endforeach
+    endforeach
 endif
