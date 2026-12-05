@@ -137,6 +137,18 @@ if pal_backend != 'stubs'
         include_directories: [include_directories('tests')])
     test('stop_cooperative', e, suite: 'ao')
 
+    e = executable(
+        'publish_shared_preemptive',
+        ['tests' / 'publish_shared.c'],
+        dependencies: [
+            libao_preemptive_dep,
+            libpal_dep,
+            libassert_dep,
+        ],
+        include_directories: [include_directories('tests')]
+    )
+    test('publish_shared_preemptive', e, suite: 'ao')
+
     foreach mode : ['cooperative', 'preemptive']
         ao_dep = mode == 'cooperative' ? libao_cooperative_dep : libao_preemptive_dep
         foreach name : ['timer', 'empty', 'init_stop', 'crash_dump', 'timer_race']
