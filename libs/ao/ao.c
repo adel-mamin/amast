@@ -194,9 +194,7 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
     am_event_async_init(&me->async_hub, &cfg->async);
 }
 
-void am_ao_global_deinit(void) {
-    AM_ASSERT(0 == am_ao_get_count());
-}
+void am_ao_global_deinit(void) { AM_ASSERT(0 == am_ao_get_count()); }
 
 typedef void (*log_fn)(
     const char* name, int i, int len, int cap, const struct am_event* event

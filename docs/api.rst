@@ -541,8 +541,6 @@ The source code of the corresponding header file is in `ao.h <https://github.com
 
 .. doxygenfunction:: am_ao_log_last_events
 
-.. doxygenfunction:: am_ao_wait_start_all
-
 .. doxygenfunction:: am_ao_get_count
 
 .. doxygenfunction:: am_ao_get_own_prio

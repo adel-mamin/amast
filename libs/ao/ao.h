@@ -654,18 +654,6 @@ void am_ao_crash_dump_event_queues_unsafe(
 void am_ao_log_last_events(void (*log)(const char* name, uint16_t event));
 
 /**
- * Block until all active objects are ready to run.
- *
- * Prevents using active objects before they are ready to
- * process events.
- *
- * To be run once at the start of regular (non-AO) user tasks started with
- * am_task_start() API. These regular user tasks are typically
- * used to execute blocking calls and post/publish events to active objects.
- */
-void am_ao_wait_start_all(void);
-
-/**
  * Get number of running active objects.
  *
  * @return the number of running active objects.
