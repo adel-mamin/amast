@@ -656,7 +656,7 @@ static void create_amast_test_c_file(
 }
 
 static void create_amast_files(struct db* db) {
-    char tests[32][PATH_MAX];
+    char tests[128][PATH_MAX];
     int ntests = 0;
 
     create_amast_h_file(db, &ntests, tests);
