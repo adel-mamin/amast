@@ -92,7 +92,16 @@ struct am_ao {
     /** AO priority */
     struct am_ao_prio prio;
     int task_id; /**< task handle */
-    /** User AO init event */
+    /**
+     * Init event. Can be NULL.
+     *
+     * The event is not freed by the active object library.
+     * The caller must keep the event valid until the active
+     * object's initialization handler has completed.
+     *
+     * In preemptive mode, the initialization handler may
+     * execute after am_ao_start() returns.
+     */
     const struct am_event* init_event;
     /** safety net to catch missing am_ao_init() call */
     bool init_called;
