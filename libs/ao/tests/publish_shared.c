@@ -101,7 +101,7 @@ static void start(
 
 static void publish(void* arg) {
     struct test_ctx* ctx = arg;
-    struct am_event* event =
+    const struct am_event* event =
         am_event_allocate(&ctx->alloc, EVT_SHARED, sizeof(struct am_event));
     ctx->published = event;
     am_ao_publish(event);
