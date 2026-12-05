@@ -406,6 +406,30 @@ int am_event_queue_get_nfree_min(const struct am_event_queue* queue);
  */
 int am_event_queue_flush_unsafe(struct am_event_queue* queue);
 
+/**
+ * Peek event at specified index in event queue.
+ *
+ * Index zero corresponds to the front of the event queue.
+ *
+ * Does not modify the event queue or the event reference counter.
+ * The event ownership remains unchanged.
+ *
+ * Takes O(1) to complete.
+ *
+ * Thread unsafe.
+ *
+ * The caller must ensure that the returned event remains valid
+ * while it is being accessed.
+ *
+ * @param queue  the event queue
+ * @param index  zero-based event index relative to the queue front
+ *
+ * @return the event or NULL if the index is beyond the queued events
+ */
+const struct am_event* am_event_queue_peek_unsafe(
+    const struct am_event_queue* queue, int index
+);
+
 #ifdef __cplusplus
 }
 #endif

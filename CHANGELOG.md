@@ -18,6 +18,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Add `am_ao_step()` API
 - Add `am_timer_tick()` API
 - Add PAL API unit tests
+- Add `am_event_queue_peek_unsafe()`
 
 ### Changed
 

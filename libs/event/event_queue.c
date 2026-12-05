@@ -303,3 +303,19 @@ int am_event_queue_flush_unsafe(struct am_event_queue* queue) {
     }
     return cnt;
 }
+
+const struct am_event* am_event_queue_peek_unsafe(
+    const struct am_event_queue* queue, int index
+) {
+    AM_ASSERT(queue);
+    AM_ASSERT(queue->init_called);
+    AM_ASSERT(index >= 0);
+
+    if (index >= am_event_queue_get_nbusy_unsafe(queue)) {
+        return NULL;
+    }
+
+    int pos = (queue->rd + index) % queue->capacity;
+
+    return queue->events[pos];
+}
