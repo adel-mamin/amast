@@ -25,7 +25,6 @@
  */
 
 #include <stdbool.h>
-#include <stddef.h>
 
 #include "common/compiler.h"
 #include "common/macros.h"
@@ -93,7 +92,7 @@ static void am_ao_stop_(struct am_ao* ao) {
     am_event_queue_flush_unsafe(&ao->event_queue);
     am_event_queue_deinit(&ao->event_queue);
 
-    me->aos[ao->prio.ao] = NULL;
+    am_ao_unregister_unsafe(ao);
 
     AM_ATOMIC_STORE_N(&ao->init_called, false);
     AM_ATOMIC_STORE_N(&ao->running, false);
@@ -167,8 +166,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     me->crit_enter();
 
-    AM_ASSERT(NULL == me->aos[cfg->prio.ao]);
-    me->aos[cfg->prio.ao] = ao;
+    am_ao_register_unsafe(ao);
 
     AM_ATOMIC_FETCH_ADD(&me->aos_count, 1);
 

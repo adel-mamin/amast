@@ -38,7 +38,7 @@ extern "C" {
 
 /** Active object library internal state. */
 struct am_ao_state {
-    /** User defined active objects, or NULL, if not defined. */
+    /** Started AOs in allocated slots, independent of priority. */
     struct am_ao* aos[AM_AO_NUM_MAX];
     /** Number of runnings AOs */
     int aos_count;
@@ -52,10 +52,11 @@ struct am_ao_state {
     void (*crit_exit)(void);
 
     /**
-     * The priority of the currently running AO.
+     * The currently running AO.
      * Only valid for cooperative AO builds.
+     * Accessed exclusively from the main PAL task.
      */
-    struct am_ao_prio running_ao_prio;
+    struct am_ao* running_ao;
 
     /** Asynchronous events hub */
     struct am_event_async_hub async_hub;
@@ -68,6 +69,22 @@ struct am_ao_state {
 };
 
 extern struct am_ao_state am_ao_state_;
+
+/**
+ * Reserve an AO registry slot and its unique priority.
+ * Call with the critical section entered.
+ *
+ * @param ao  the active object
+ */
+void am_ao_register_unsafe(struct am_ao* ao);
+
+/**
+ * Release the AO registry slot and its priority.
+ * Call with the critical section entered, after event handler removal.
+ *
+ * @param ao  the active object
+ */
+void am_ao_unregister_unsafe(struct am_ao* ao);
 
 /**
  * Notify active object about availability of new event(s).

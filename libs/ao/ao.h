@@ -46,13 +46,16 @@
 #include "timer/timer.h"
 
 #ifndef AM_AO_NUM_MAX
-/** The maximum number of active objects. */
+/** Maximum number of simultaneously started active objects. */
 #define AM_AO_NUM_MAX 64
 #endif
 
+AM_ASSERT_STATIC(AM_AO_NUM_MAX > 0);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_TASK_NUM_MAX);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_EVT_HANDLERS_NUM_MAX);
-AM_ASSERT_STATIC(AM_AO_NUM_MAX > AM_PRIO_MAX);
+AM_ASSERT_STATIC(AM_AO_NUM_MAX <= UINT8_MAX);
+AM_ASSERT_STATIC(AM_PRIO_MAX < AM_EVT_HANDLERS_NUM_MAX);
+AM_ASSERT_STATIC(AM_PRIO_MAX < 64);
 
 /** AO priorities. */
 struct am_ao_prio {
@@ -60,9 +63,9 @@ struct am_ao_prio {
      * Define the priority of active object.
      * Used by AO library. Valid range [#AM_PRIO_MIN, #AM_PRIO_MAX].
      * Use #AM_PRIO_INVALID for invalid priority.
-     * Must be unique for different active objects.
-     * Used by both cooperative and preemptive ports of active objects.
-     * The larger the value - the higher is the priority.
+     * Must be unique among started active objects until termination is
+     * complete. Determines cooperative scheduling and publication delivery
+     * order. The larger the value - the higher is the priority.
      */
     unsigned ao : 8;
     /**
@@ -91,7 +94,8 @@ struct am_ao {
     uint16_t last_event;               /**< last processed event */
     /** AO priority */
     struct am_ao_prio prio;
-    int task_id; /**< task handle */
+    uint8_t index; /**< internal AO registry index */
+    int task_id;   /**< task handle */
     /**
      * Init event. Can be NULL.
      *

@@ -69,9 +69,17 @@ Design Considerations
 
 1. **Priority-Based Scheduling**:
 
-   Active objects operate with a priority model, ranging from ``AM_PRIO_MIN``
-   to ``AM_PRIO_MAX``. The module ensures deterministic behavior by processing
-   higher-priority tasks first.
+   Each started active object has two priorities in the range ``AM_PRIO_MIN``
+   to ``AM_PRIO_MAX``. The AO priority must be unique and determines cooperative
+   scheduling and publication delivery order. The task priority determines the
+   PAL task priority in preemptive mode and can be shared by multiple active
+   objects. Publication enqueue order does not guarantee execution order in
+   preemptive mode.
+
+   Registry slots are allocated independently of priority. ``AM_AO_NUM_MAX``
+   limits the number of simultaneously started active objects, not their
+   priority values. A priority and registry slot can be reused after the
+   active object has completed termination.
 
 2. **Event Queue Management**:
 

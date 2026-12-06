@@ -309,7 +309,10 @@ int main(void) {
     am_printf("Number of CPUs: %d\n", ncpus);
 
     ncpus = AM_MIN(ncpus, AM_WORKERS_NUM_MAX);
-    ncpus = AM_MIN(ncpus, AM_AO_NUM_MAX);
+    /* Leave one AO slot for the balancer and one task for the ticker. */
+    ncpus = AM_MIN(ncpus, AM_AO_NUM_MAX - 1);
+    ncpus = AM_MIN(ncpus, AM_TASK_NUM_MAX - 2);
+    AM_ASSERT(ncpus > 0);
 
     struct balancer balancer;
     struct worker workers[AM_WORKERS_NUM_MAX];

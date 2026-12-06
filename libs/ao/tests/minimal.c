@@ -63,7 +63,9 @@ static struct loopback_test {
 
 static struct am_event event_shutdown_ = {.id = AM_EVT_SHUTDOWN};
 
-static int loopback_proc(struct am_hsm* hsm, const struct am_event* event) {
+static enum am_rc loopback_proc(
+    struct am_hsm* hsm, const struct am_event* event
+) {
     struct loopback* me = AM_CONTAINER_OF(hsm, struct loopback, hsm);
     switch (event->id) {
     case AM_EVT_MIN:
@@ -81,12 +83,14 @@ static int loopback_proc(struct am_hsm* hsm, const struct am_event* event) {
     return am_hsm_super(hsm, am_hsm_top);
 }
 
-static int loopback_init(struct am_hsm* hsm, const struct am_event* event) {
+static enum am_rc loopback_init(
+    struct am_hsm* hsm, const struct am_event* event
+) {
     (void)event;
     return am_hsm_tran(hsm, loopback_proc);
 }
 
-static int loopback_test_proc(
+static enum am_rc loopback_test_proc(
     struct am_hsm* hsm, const struct am_event* event
 ) {
     struct loopback_test* me = AM_CONTAINER_OF(hsm, struct loopback_test, hsm);
@@ -111,7 +115,7 @@ static int loopback_test_proc(
     return am_hsm_super(hsm, am_hsm_top);
 }
 
-static int loopback_test_init(
+static enum am_rc loopback_test_init(
     struct am_hsm* hsm, const struct am_event* event
 ) {
     (void)event;
@@ -134,11 +138,12 @@ int main(void) {
     am_hsm_init(&m_loopback_test.hsm, loopback_test_init);
     am_ao_init_hsm(&m_loopback_test.ao, &m_loopback_test.hsm);
 
+    /* Distinct AO priorities, but equal PAL task priorities. */
     am_ao_start(
         &m_loopback.ao,
         &(struct am_ao_cfg){
             .name = "loopback",
-            .prio = am_ao_prio_make(AM_PRIO_HIGH),
+            .prio = {.ao = AM_PRIO_HIGH, .task = AM_PRIO_LOW},
             .queue = m_queue_loopback,
             .queue_size = AM_COUNTOF(m_queue_loopback),
         }
@@ -148,7 +153,7 @@ int main(void) {
         &m_loopback_test.ao,
         &(struct am_ao_cfg){
             .name = "loopback_test",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = {.ao = AM_PRIO_MAX, .task = AM_PRIO_LOW},
             .queue = m_queue_loopback_test,
             .queue_size = AM_COUNTOF(m_queue_loopback_test),
         }

@@ -164,6 +164,7 @@ void am_ao_init(
     AM_ASSERT(ctx);
 
     memset(ao, 0, sizeof(*ao));
+    ao->index = UINT8_MAX;
     ao->user_init_handler = init_handler;
     ao->user_event_handler = event_handler;
     ao->user_deinit_handler = deinit_handler;
@@ -187,11 +188,39 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
 
     me->alloc = cfg->async.alloc;
 
-    me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
-
     am_event_register_crit(me->crit_enter, me->crit_exit);
 
     am_event_async_init(&me->async_hub, &cfg->async);
+}
+
+void am_ao_register_unsafe(struct am_ao* ao) {
+    struct am_ao_state* me = &am_ao_state_;
+    AM_ASSERT(ao);
+    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
+    AM_ASSERT(UINT8_MAX == ao->index);
+
+    int index = -1;
+    for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
+        const struct am_ao* other = me->aos[i];
+        if (other) {
+            AM_ASSERT(other != ao);
+            AM_ASSERT(other->prio.ao != ao->prio.ao);
+        } else if (index < 0) {
+            index = i;
+        }
+    }
+    AM_ASSERT(index >= 0);
+    ao->index = (uint8_t)index;
+    me->aos[index] = ao;
+}
+
+void am_ao_unregister_unsafe(struct am_ao* ao) {
+    struct am_ao_state* me = &am_ao_state_;
+    AM_ASSERT(ao);
+    AM_ASSERT(ao->index < AM_COUNTOF(me->aos));
+    AM_ASSERT(me->aos[ao->index] == ao);
+    me->aos[ao->index] = NULL;
+    ao->index = UINT8_MAX;
 }
 
 void am_ao_global_deinit(void) { AM_ASSERT(0 == am_ao_get_count()); }

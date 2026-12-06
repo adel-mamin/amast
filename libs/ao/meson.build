@@ -91,6 +91,20 @@ if pal_backend != 'stubs'
     test('minimal_cooperative', e, suite: 'ao')
 
     e = executable(
+        'priority_cooperative',
+        ['tests' / 'priority.c'],
+        c_args: ['-DAM_AO_NUM_MAX=2'],
+        dependencies: [libao_cooperative_dep, libpal_dep, libassert_dep])
+    test('priority_cooperative', e, suite: 'ao')
+
+    e = executable(
+        'priority_preemptive',
+        ['tests' / 'minimal.c'],
+        c_args: ['-DAM_AO_NUM_MAX=2'],
+        dependencies: [libao_preemptive_dep, libpal_dep, libassert_dep, libhsm_dep])
+    test('priority_preemptive', e, suite: 'ao')
+
+    e = executable(
         'publish_cooperative',
         [
             'tests' / 'publish.c'

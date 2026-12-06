@@ -51,11 +51,12 @@ static bool am_ao_handle(void* ctx, const struct am_event* event) {
     struct am_ao* ao = ctx;
     struct am_ao_state* me = &am_ao_state_;
     AM_ATOMIC_STORE_N(&ao->last_event, event->id);
-    me->running_ao_prio = ao->prio;
+    struct am_ao* previous = me->running_ao;
+    me->running_ao = ao;
 
     ao->user_event_handler(ao->ctx, event);
 
-    me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
+    me->running_ao = previous;
     AM_ATOMIC_STORE_N(&ao->last_event, AM_EVT_EMPTY);
 
     return true;
@@ -68,9 +69,10 @@ static void am_ao_stop_(struct am_ao* ao) {
     AM_ASSERT(AM_ATOMIC_LOAD_N(&me->aos_count));
 
     if (ao->user_deinit_handler) {
-        me->running_ao_prio = ao->prio;
+        struct am_ao* previous = me->running_ao;
+        me->running_ao = ao;
         ao->user_deinit_handler(ao->ctx);
-        me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
+        me->running_ao = previous;
     }
 
     am_event_async_unregister(&me->async_hub, ao->prio.ao);
@@ -81,7 +83,7 @@ static void am_ao_stop_(struct am_ao* ao) {
     am_event_queue_deinit(&ao->event_queue);
     am_bit_u64_clear(&am_ready_aos_, ao->prio.ao);
 
-    me->aos[ao->prio.ao] = NULL;
+    am_ao_unregister_unsafe(ao);
 
     AM_ATOMIC_STORE_N(&ao->init_called, false);
     AM_ATOMIC_STORE_N(&ao->running, false);
@@ -101,6 +103,8 @@ static void am_ao_init_wait(void) {
 }
 
 bool am_ao_step(void) {
+    AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
+
     struct am_ao_state* me = &am_ao_state_;
 
     am_ao_init_wait();
@@ -124,7 +128,8 @@ bool am_ao_step(void) {
         }
 
         int msb = am_bit_u64_msb(&am_ready_aos_);
-        struct am_ao* ao = me->aos[msb];
+        AM_ASSERT(am_ao_event_enqueue_unsafe == me->async_hub.handlers[msb].fn);
+        struct am_ao* ao = me->async_hub.handlers[msb].ctx;
         AM_ASSERT(ao);
         AM_ASSERT(ao->prio.ao == msb);
 
@@ -152,6 +157,8 @@ bool am_ao_step(void) {
 }
 
 void am_ao_run(void) {
+    AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
+
     am_ao_init_wait();
 
     while (am_ao_get_count() > 0) {
@@ -166,6 +173,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     AM_ASSERT(am_ao_prio_is_valid(cfg->prio));
     AM_ASSERT(cfg->queue);
     AM_ASSERT(cfg->queue_size > 0);
+    AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
 
     struct am_ao_state* me = &am_ao_state_;
     am_event_queue_init(
@@ -178,15 +186,15 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     me->crit_enter();
 
-    AM_ASSERT(NULL == me->aos[cfg->prio.ao]);
-    me->aos[cfg->prio.ao] = ao;
+    am_ao_register_unsafe(ao);
     AM_ATOMIC_FETCH_ADD(&me->aos_count, 1);
 
     AM_ATOMIC_STORE_N(&ao->running, true);
 
     me->crit_exit();
 
-    me->running_ao_prio = ao->prio;
+    struct am_ao* previous = me->running_ao;
+    me->running_ao = ao;
 
     am_event_async_register_with_id(
         &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->prio.ao
@@ -197,7 +205,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     if (ao->user_init_handler) {
         ao->user_init_handler(ao->ctx, cfg->init_event);
     }
-    me->running_ao_prio = am_ao_prio_make(AM_PRIO_INVALID);
+    me->running_ao = previous;
 
     if (ao->stop_requested) {
         am_ao_stop_(ao);
@@ -222,7 +230,10 @@ void am_ao_notify(const struct am_ao* ao) {
 }
 
 int am_ao_get_own_prio(void) {
+    AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
+
     const struct am_ao_state* me = &am_ao_state_;
-    AM_ASSERT(am_ao_prio_is_valid(me->running_ao_prio));
-    return me->running_ao_prio.ao;
+    AM_ASSERT(me->running_ao);
+    AM_ASSERT(am_ao_prio_is_valid(me->running_ao->prio));
+    return me->running_ao->prio.ao;
 }

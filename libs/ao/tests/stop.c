@@ -45,7 +45,7 @@ static struct test {
     struct am_ao ao;
 } m_test;
 
-static int test_proc(struct am_hsm* hsm, const struct am_event* event) {
+static enum am_rc test_proc(struct am_hsm* hsm, const struct am_event* event) {
     struct test* me = AM_CONTAINER_OF(hsm, struct test, hsm);
     switch (event->id) {
     case AM_EVT_ENTRY: {
@@ -62,7 +62,7 @@ static int test_proc(struct am_hsm* hsm, const struct am_event* event) {
     return am_hsm_super(hsm, am_hsm_top);
 }
 
-static int test_init(struct am_hsm* hsm, const struct am_event* event) {
+static enum am_rc test_init(struct am_hsm* hsm, const struct am_event* event) {
     (void)event;
     return am_hsm_tran(hsm, test_proc);
 }
