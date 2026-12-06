@@ -58,7 +58,7 @@ void am_event_alloc_add_pool(
     struct am_onesize_cfg cfg = {
         .pool = {.ptr = pool, .size = size},
         .block_size = block_size,
-        .alignment = alignment
+        .alignment = AM_MAX(alignment, AM_ALIGNOF(am_event_t))
     };
     am_onesize_init(&alloc->pools[alloc->npools], &cfg);
 
