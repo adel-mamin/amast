@@ -19,6 +19,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Add `am_timer_tick()` API
 - Add PAL API unit tests
 - Add `am_event_queue_peek_unsafe()`
+- Add `AM_TASK_NUM_MAX` to `amast_config.h`
 
 ### Changed
 

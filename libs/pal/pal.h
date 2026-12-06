@@ -38,7 +38,9 @@
 #include <stdbool.h>
 
 /** Maximum number of PAL tasks. */
+#ifndef AM_TASK_NUM_MAX
 #define AM_TASK_NUM_MAX 64
+#endif
 
 /** Invalid task ID. */
 #define AM_TASK_ID_NONE 0

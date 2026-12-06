@@ -36,19 +36,25 @@
  * The maximum number of event pools.
  * Valid range: [1,31].
  */
+#ifndef AM_EVENT_POOLS_NUM_MAX
 #define AM_EVENT_POOLS_NUM_MAX 12
+#endif
 
 /**
  * The maximum number of event handlers.
  * Valid range: [1,64].
  */
+#ifndef AM_EVT_HANDLERS_NUM_MAX
 #define AM_EVT_HANDLERS_NUM_MAX 64
+#endif
 
 /**
  * The maximum number of active objects.
  * Valid range: [1,64].
  */
+#ifndef AM_AO_NUM_MAX
 #define AM_AO_NUM_MAX 64
+#endif
 
 /**
  * HSM hierarchy maximum depth.
@@ -57,10 +63,20 @@
 #define AM_HSM_HIERARCHY_DEPTH_MAX 16
 
 /**
- * Maximum number of mutexes.
+ * Maximum number of PAL mutexes.
  * Valid range: [2,INT_MAX].
  */
+#ifndef AM_PAL_MUTEX_NUM_MAX
 #define AM_PAL_MUTEX_NUM_MAX 2
+#endif
+
+/**
+ * Maximum number of PAL tasks.
+ * Valid range: [2,INT_MAX].
+ */
+#ifndef AM_TASK_NUM_MAX
+#define AM_TASK_NUM_MAX 64
+#endif
 
 /**
  * Maximum allowed recursion count in synchronous event processing.
