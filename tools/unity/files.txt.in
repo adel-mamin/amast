@@ -5,7 +5,6 @@
 @SRC_ROOT@/libs/common/types.h
 @SRC_ROOT@/libs/common/throttler.h
 @SRC_ROOT@/libs/common/throttler.c
-@SRC_ROOT@/libs/common/test.c
 
 @SRC_ROOT@/libs/pal/pal.h
 @SRC_ROOT@/libs/pal/freertos/pal.c
@@ -14,24 +13,18 @@
 @SRC_ROOT@/libs/pal/libuv/pal.c
 @SRC_ROOT@/libs/pal/libuv/assert.c
 @SRC_ROOT@/libs/pal/zephyr/pal.c
-@SRC_ROOT@/libs/pal/stubs/pal.c
-@SRC_ROOT@/libs/pal/stubs/assert.c
 
 @SRC_ROOT@/libs/bit/bit.h
 @SRC_ROOT@/libs/bit/bit.c
-@SRC_ROOT@/libs/bit/test.c
 
 @SRC_ROOT@/libs/dlist/dlist.h
 @SRC_ROOT@/libs/dlist/dlist.c
-@SRC_ROOT@/libs/dlist/test.c
 
 @SRC_ROOT@/libs/slist/slist.h
 @SRC_ROOT@/libs/slist/slist.c
-@SRC_ROOT@/libs/slist/test.c
 
 @SRC_ROOT@/libs/onesize/onesize.h
 @SRC_ROOT@/libs/onesize/onesize.c
-@SRC_ROOT@/libs/onesize/test.c
 
 @SRC_ROOT@/libs/event/event_common.h
 @SRC_ROOT@/libs/event/event_queue.h
@@ -44,50 +37,23 @@
 @SRC_ROOT@/libs/event/event_async.c
 @SRC_ROOT@/libs/event/event_pool.c
 @SRC_ROOT@/libs/event/event_queue.c
-@SRC_ROOT@/libs/event/test.c
 
 @SRC_ROOT@/libs/coro/coro.h
-@SRC_ROOT@/libs/coro/test.c
 
 @SRC_ROOT@/libs/strlib/strlib.h
 @SRC_ROOT@/libs/strlib/strlib.c
 
 @SRC_ROOT@/libs/timer/timer.h
 @SRC_ROOT@/libs/timer/timer.c
-@SRC_ROOT@/libs/timer/test.c
 
 @SRC_ROOT@/libs/ringbuf/ringbuf.h
 @SRC_ROOT@/libs/ringbuf/ringbuf.c
-@SRC_ROOT@/libs/ringbuf/test.c
 
 @SRC_ROOT@/libs/fsm/fsm.h
 @SRC_ROOT@/libs/fsm/fsm.c
-@SRC_ROOT@/libs/fsm/tests/history.c
-@SRC_ROOT@/libs/fsm/tests/redispatch.c
-@SRC_ROOT@/libs/fsm/tests/dtor.c
-@SRC_ROOT@/libs/fsm/tests/reenter.c
-@SRC_ROOT@/libs/fsm/tests/event_queue.c
 
 @SRC_ROOT@/libs/hsm/hsm.h
 @SRC_ROOT@/libs/hsm/hsm.c
-@SRC_ROOT@/libs/hsm/tests/hsm_top_as_nca.c
-@SRC_ROOT@/libs/hsm/tests/submachine/basic/test.c
-@SRC_ROOT@/libs/hsm/tests/submachine/complex/submachine.h
-@SRC_ROOT@/libs/hsm/tests/submachine/complex/test.c
-@SRC_ROOT@/libs/hsm/tests/submachine/complex/submachine.c
-@SRC_ROOT@/libs/hsm/tests/submachine/calc/calc.h
-@SRC_ROOT@/libs/hsm/tests/submachine/calc/calc.c
-@SRC_ROOT@/libs/hsm/tests/submachine/calc/test.c
-@SRC_ROOT@/libs/hsm/tests/history.c
-@SRC_ROOT@/libs/hsm/tests/redispatch.c
-@SRC_ROOT@/libs/hsm/tests/dtor.c
-@SRC_ROOT@/libs/hsm/tests/reenter.c
-@SRC_ROOT@/libs/hsm/tests/event_queue.c
-@SRC_ROOT@/libs/hsm/tests/defer.c
-@SRC_ROOT@/libs/hsm/tests/common.h
-@SRC_ROOT@/libs/hsm/tests/regular/regular.h
-@SRC_ROOT@/libs/hsm/tests/regular/regular.c
-@SRC_ROOT@/libs/hsm/tests/regular/test.c
 
 @SRC_ROOT@/libs/ao/cooperative/port.c
 @SRC_ROOT@/libs/ao/preemptive/port.c

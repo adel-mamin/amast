@@ -32,6 +32,8 @@ stateDiagram-v2
 Here is the full implementation of the FSM:
 
 ```C
+#include <stdio.h>
+
 #include "amast_config.h"
 #include "amast.h"
 
@@ -111,7 +113,7 @@ state_a exit
 The FSM API can be found [here](https://amast.readthedocs.io/api.html#fsm).
 The FSM documenation is [here](https://amast.readthedocs.io/fsm.html).
 
-The compiled binary on x86 is about 2.8kB of memory (gcc, `-Os`, `-flto`).
+The compiled binary on x86 is about 3.08kB of memory (gcc, `-Oz`, `-flto`).
 
 ### Hierarchical state machine (HSM)
 
@@ -249,7 +251,7 @@ superstate exit
 The HSM API can be found [here](https://amast.readthedocs.io/api.html#hsm).
 The HSM documenation is [here](https://amast.readthedocs.io/hsm.html).
 
-The compiled binary on x86 is about 4.8kB of memory (gcc, `-Os`, `-flto`).
+The compiled binary on x86 is about 5.23kB of memory (gcc, `-Oz`, `-flto`).
 
 ### Active Object
 
@@ -479,7 +481,7 @@ The AO API can be found [here](https://amast.readthedocs.io/api.html#ao).
 The Event API can be found [here](https://amast.readthedocs.io/api.html#event).
 The Timer API can be found [here](https://amast.readthedocs.io/api.html#timer).
 
-The compiled binary on x86 is about 13.1kB of code memory (gcc, `-Os`, `-flto`).
+The compiled binary on x86 is about 16.9kB of code memory (gcc, `-Oz`, `-flto`).
 
 ## Architecture Diagram
 
@@ -550,9 +552,7 @@ port to you project:
 - `amast_posix.c`
 - `amast_libuv.c`
 
-If you want to run Amast unit tests, then also include `amast_test.h` and `amast_test.c`.
-
-`Makefile` is available for optional use. Run `make test` to run the unit tests.
+`Makefile` is available for optional use.
 
 ## For Agentic development environment
 

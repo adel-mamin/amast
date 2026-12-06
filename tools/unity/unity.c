@@ -50,7 +50,6 @@ struct files {
 
 struct db {
     struct files src;
-    struct files src_test;
     struct files src_freertos;
     struct files src_posix;
     struct files src_libuv;
@@ -58,8 +57,7 @@ struct db {
     struct files src_cooperative;
     struct files src_preemptive;
     struct files hdr;
-    struct files hdr_test;
-    const char* odir; /* amast(-test).h and amast(-test).c are placed here */
+    const char* odir; /* amast.h and amast.c are placed here */
 };
 
 static struct db m_db = {.src.len = 0, .hdr.len = 0};
@@ -162,9 +160,7 @@ static void db_init(struct db* db, const char* db_fname, const char* odir) {
 
         if (strstr(fname, ".c") != NULL) {
             struct files* files = &db->src;
-            if (strstr(fname, "test") != NULL) {
-                files = &db->src_test;
-            } else if (strstr(fname, "/libs/pal/freertos/") != NULL) {
+            if (strstr(fname, "/libs/pal/freertos/") != NULL) {
                 files = &db->src_freertos;
             } else if (strstr(fname, "/libs/pal/posix/") != NULL) {
                 files = &db->src_posix;
@@ -172,8 +168,6 @@ static void db_init(struct db* db, const char* db_fname, const char* odir) {
                 files = &db->src_libuv;
             } else if (strstr(fname, "/libs/pal/zephyr/") != NULL) {
                 files = &db->src_zephyr;
-            } else if (strstr(fname, "/libs/pal/stubs/") != NULL) {
-                files = &db->src_test;
             } else if (strstr(fname, "/libs/ao/cooperative/") != NULL) {
                 files = &db->src_cooperative;
             } else if (strstr(fname, "/libs/ao/preemptive/") != NULL) {
@@ -185,15 +179,10 @@ static void db_init(struct db* db, const char* db_fname, const char* odir) {
             continue;
         }
         if (strstr(fname, ".h") != NULL) {
-            if (strstr(fname, "test") != NULL) {
-                AM_ASSERT(db->hdr_test.len < AM_COUNTOF(db->hdr_test.content));
-                read_file(&db->hdr_test, fname);
-                ++db->hdr_test.len;
-            } else {
-                AM_ASSERT(db->hdr.len < AM_COUNTOF(db->hdr.content));
-                read_file(&db->hdr, fname);
-                ++db->hdr.len;
-            }
+            AM_ASSERT(strstr(fname, "test") == NULL);
+            AM_ASSERT(db->hdr.len < AM_COUNTOF(db->hdr.content));
+            read_file(&db->hdr, fname);
+            ++db->hdr.len;
             continue;
         }
         if ('\0' == fname[0]) {
@@ -212,21 +201,9 @@ static void db_init(struct db* db, const char* db_fname, const char* odir) {
         compare_includes
     );
     qsort(
-        db->src_test.includes_std,
-        (size_t)db->src_test.includes_std_num,
-        sizeof(db->src_test.includes_std[0]),
-        compare_includes
-    );
-    qsort(
         db->hdr.includes_std,
         (size_t)db->hdr.includes_std_num,
         sizeof(db->hdr.includes_std[0]),
-        compare_includes
-    );
-    qsort(
-        db->hdr_test.includes_std,
-        (size_t)db->hdr_test.includes_std_num,
-        sizeof(db->hdr_test.includes_std[0]),
         compare_includes
     );
 }
@@ -262,20 +239,14 @@ static void convert_fname_to_fn_name(
     *dst = '\0';
 }
 
-static void file_append(
-    char* src,
-    const char* src_fname,
-    FILE* dst,
-    int* ntests,
-    char (*tests)[PATH_MAX]
-) {
+static void file_append(char* src, const char* src_fname, FILE* dst) {
     /*
      * There must be only one main() in the resulting file.
      * So, replace main() with a unique function name
      */
     const char* main_fn = "int main(void) {";
     char* pos = strstr(src, main_fn);
-    if (!pos || !ntests || !tests) {
+    if (!pos) {
         (void)fputs(src, dst);
         return;
     }
@@ -283,8 +254,6 @@ static void file_append(
     convert_fname_to_fn_name(src_fname, fn_name);
     char buffer[2 * PATH_MAX];
     (void)snprintf(buffer, sizeof(buffer), "static int %s(void) {\n", fn_name);
-    str_lcpy(tests[*ntests], fn_name, sizeof(tests[*ntests]));
-    ++(*ntests);
     *pos = '\0';
     (void)fputs(src, dst);
     (void)fputs(buffer, dst);
@@ -343,9 +312,7 @@ static void add_amast_includes_std(FILE* f, const struct files* db) {
     (void)fprintf(f, "\n");
 }
 
-static void create_amast_h_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX]
-) {
+static void create_amast_h_file(struct db* db) {
     char fname[PATH_MAX];
     (void)snprintf(fname, sizeof(fname), "%s/amast.h", db->odir);
     FILE* hdr_file = fopen(fname, "w");
@@ -370,9 +337,7 @@ static void create_amast_h_file(
         (void)fprintf(
             hdr_file, "\n/* %s */\n\n", get_repo_fname(db->hdr.fnames[i])
         );
-        file_append(
-            db->hdr.content[i], db->hdr.fnames[i], hdr_file, ntests, tests
-        );
+        file_append(db->hdr.content[i], db->hdr.fnames[i], hdr_file);
     }
 
     (void)fprintf(hdr_file, "\n");
@@ -381,53 +346,8 @@ static void create_amast_h_file(
     (void)fclose(hdr_file);
 }
 
-static void create_amast_test_h_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX]
-) {
-    char fname[PATH_MAX];
-    (void)snprintf(fname, sizeof(fname), "%s/amast_test.h", db->odir);
-    FILE* hdr_file = fopen(fname, "w");
-    if (!hdr_file) {
-        (void)fprintf(stderr, "Failed to create %s\n", fname);
-        exit(EXIT_FAILURE);
-    }
-
-    (void)fprintf(hdr_file, "#ifndef AMAST_TEST_H_INCLUDED\n");
-    (void)fprintf(hdr_file, "#define AMAST_TEST_H_INCLUDED\n");
-    (void)fprintf(hdr_file, "\n");
-
-    add_amast_description(hdr_file, "header", &db->hdr_test);
-    add_amast_includes_std(hdr_file, &db->hdr_test);
-
-    (void)fprintf(hdr_file, "\n");
-    (void)fprintf(hdr_file, "#include \"amast_config.h\"\n");
-    (void)fprintf(hdr_file, "\n");
-
-    /* Copy content of all header files to amast.h */
-    for (int i = 0; i < db->hdr_test.len; ++i) {
-        (void)fprintf(
-            hdr_file, "\n/* %s */\n\n", get_repo_fname(db->hdr_test.fnames[i])
-        );
-        file_append(
-            db->hdr_test.content[i],
-            db->hdr_test.fnames[i],
-            hdr_file,
-            ntests,
-            tests
-        );
-    }
-
-    (void)fprintf(hdr_file, "\n");
-    (void)fprintf(hdr_file, "#endif /* AMAST_TEST_H_INCLUDED */\n");
-
-    (void)fclose(hdr_file);
-}
-
 struct amast_file_cfg {
     struct db* db;
-    int* ntests;
-    char (*tests)[PATH_MAX];
-    int tests_max;
     struct files* files;
     const char (*inc)[PATH_MAX];
     int ninc;
@@ -460,15 +380,8 @@ static FILE* create_amast_file(struct amast_file_cfg* cfg) {
         (void)fprintf(
             src_file, "\n/* %s */\n\n", get_repo_fname(cfg->files->fnames[i])
         );
-        AM_ASSERT(*cfg->ntests < cfg->tests_max);
         AM_ASSERT(strstr(cfg->db->src.fnames[i], "test") == NULL);
-        file_append(
-            cfg->files->content[i],
-            cfg->files->fnames[i],
-            src_file,
-            cfg->ntests,
-            cfg->tests
-        );
+        file_append(cfg->files->content[i], cfg->files->fnames[i], src_file);
     }
 
     if (cfg->keep_open) {
@@ -478,17 +391,12 @@ static FILE* create_amast_file(struct amast_file_cfg* cfg) {
     return NULL;
 }
 
-static void create_amast_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
+static void create_amast_c_file(struct db* db) {
     static const char inc[][PATH_MAX] = {
         "#include \"amast_config.h\"", "#include \"amast.h\""
     };
     struct amast_file_cfg cfg = {
         .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
         .files = &db->src,
         .inc = inc,
         .ninc = AM_COUNTOF(inc),
@@ -498,17 +406,12 @@ static void create_amast_c_file(
     create_amast_file(&cfg);
 }
 
-static void create_amast_freertos_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
+static void create_amast_freertos_c_file(struct db* db) {
     static const char inc[][PATH_MAX] = {
         "#include \"amast_config.h\"", "#include \"amast.h\""
     };
     struct amast_file_cfg cfg = {
         .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
         .files = &db->src_freertos,
         .inc = inc,
         .ninc = AM_COUNTOF(inc),
@@ -518,17 +421,12 @@ static void create_amast_freertos_c_file(
     create_amast_file(&cfg);
 }
 
-static void create_amast_posix_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
+static void create_amast_posix_c_file(struct db* db) {
     static const char inc[][PATH_MAX] = {
         "#include \"amast_config.h\"", "#include \"amast.h\""
     };
     struct amast_file_cfg cfg = {
         .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
         .files = &db->src_posix,
         .inc = inc,
         .ninc = AM_COUNTOF(inc),
@@ -538,17 +436,12 @@ static void create_amast_posix_c_file(
     create_amast_file(&cfg);
 }
 
-static void create_amast_libuv_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
+static void create_amast_libuv_c_file(struct db* db) {
     static const char inc[][PATH_MAX] = {
         "#include \"amast_config.h\"", "#include \"amast.h\""
     };
     struct amast_file_cfg cfg = {
         .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
         .files = &db->src_libuv,
         .inc = inc,
         .ninc = AM_COUNTOF(inc),
@@ -558,17 +451,12 @@ static void create_amast_libuv_c_file(
     create_amast_file(&cfg);
 }
 
-static void create_amast_zephyr_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
+static void create_amast_zephyr_c_file(struct db* db) {
     static const char inc[][PATH_MAX] = {
         "#include \"amast_config.h\"", "#include \"amast.h\""
     };
     struct amast_file_cfg cfg = {
         .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
         .files = &db->src_zephyr,
         .inc = inc,
         .ninc = AM_COUNTOF(inc),
@@ -578,17 +466,12 @@ static void create_amast_zephyr_c_file(
     create_amast_file(&cfg);
 }
 
-static void create_amast_cooperative_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
+static void create_amast_cooperative_c_file(struct db* db) {
     static const char inc[][PATH_MAX] = {
         "#include \"amast_config.h\"", "#include \"amast.h\""
     };
     struct amast_file_cfg cfg = {
         .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
         .files = &db->src_cooperative,
         .inc = inc,
         .ninc = AM_COUNTOF(inc),
@@ -598,17 +481,12 @@ static void create_amast_cooperative_c_file(
     create_amast_file(&cfg);
 }
 
-static void create_amast_preemptive_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
+static void create_amast_preemptive_c_file(struct db* db) {
     static const char inc[][PATH_MAX] = {
         "#include \"amast_config.h\"", "#include \"amast.h\""
     };
     struct amast_file_cfg cfg = {
         .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
         .files = &db->src_preemptive,
         .inc = inc,
         .ninc = AM_COUNTOF(inc),
@@ -618,65 +496,22 @@ static void create_amast_preemptive_c_file(
     create_amast_file(&cfg);
 }
 
-static void create_amast_test_c_file(
-    struct db* db, int* ntests, char (*tests)[PATH_MAX], int tests_max
-) {
-    static const char inc[][PATH_MAX] = {
-        "#include \"amast_config.h\"",
-        "#include \"amast.h\"",
-        "#include \"amast_test.h\""
-    };
-    struct amast_file_cfg cfg = {
-        .db = db,
-        .ntests = ntests,
-        .tests = tests,
-        .tests_max = tests_max,
-        .files = &db->src_test,
-        .inc = inc,
-        .ninc = AM_COUNTOF(inc),
-        .amast_fname = "amast_test.c",
-        .note = "source",
-        .keep_open = true
-    };
-    FILE* src_file = create_amast_file(&cfg);
-
-    /* Add the final main function to amast_test.c */
-    (void)fprintf(src_file, "\nint main(void) {\n");
-    for (int i = 0; i < *ntests; ++i) {
-        (void)fprintf(src_file, "    %s();\n", tests[i]);
-    }
-    (void)fprintf(src_file, "\n");
-    (void)fprintf(src_file, "    printf(\"Amast unit tests passed!\\n\");\n");
-    (void)fprintf(src_file, "\n");
-    (void)fprintf(src_file, "    return 0;\n");
-    (void)fprintf(src_file, "}\n");
-    (void)fprintf(src_file, "\n");
-
-    (void)fclose(src_file);
-}
-
 static void create_amast_files(struct db* db) {
-    char tests[128][PATH_MAX];
-    int ntests = 0;
+    create_amast_h_file(db);
 
-    create_amast_h_file(db, &ntests, tests);
-    create_amast_test_h_file(db, &ntests, tests);
-
-    create_amast_c_file(db, &ntests, tests, AM_COUNTOF(tests));
-    create_amast_freertos_c_file(db, &ntests, tests, AM_COUNTOF(tests));
-    create_amast_posix_c_file(db, &ntests, tests, AM_COUNTOF(tests));
-    create_amast_libuv_c_file(db, &ntests, tests, AM_COUNTOF(tests));
-    create_amast_zephyr_c_file(db, &ntests, tests, AM_COUNTOF(tests));
-    create_amast_cooperative_c_file(db, &ntests, tests, AM_COUNTOF(tests));
-    create_amast_preemptive_c_file(db, &ntests, tests, AM_COUNTOF(tests));
-
-    create_amast_test_c_file(db, &ntests, tests, AM_COUNTOF(tests));
+    create_amast_c_file(db);
+    create_amast_freertos_c_file(db);
+    create_amast_posix_c_file(db);
+    create_amast_libuv_c_file(db);
+    create_amast_zephyr_c_file(db);
+    create_amast_cooperative_c_file(db);
+    create_amast_preemptive_c_file(db);
 }
 
 static void print_help(const char* cmd) {
     printf("Usage: %s -f <file name> -o <output directory>\n", cmd);
     printf(
-        "Creates amast(-test).h and amast(-test).c files from the list "
+        "Creates amast.h and amast.c files from the list "
         "of files in <file name>\n"
     );
     printf("The files are created in the <output directory>\n");
@@ -712,7 +547,7 @@ int main(int argc, char* argv[]) {
         exit(EXIT_FAILURE);
     }
 
-    printf("Generating amast(-test).h and amast(-test).c in %s ... ", odir);
+    printf("Generating amast.h and amast.c in %s ... ", odir);
 
     db_init(&m_db, fname, odir);
     create_amast_files(&m_db);

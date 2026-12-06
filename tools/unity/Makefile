@@ -26,7 +26,7 @@
 
 CC = gcc
 
-CFLAGS = -O2 -flto=auto
+CFLAGS = -Oz
 CFLAGS += -std=c99 -ffunction-sections -fdata-sections -ftrapv
 
 CFLAGS += -Wall -Wextra -Wpedantic -Werror
@@ -69,26 +69,21 @@ CFLAGS += -Wcast-align
 CFLAGS += -Wno-declaration-after-statement
 CFLAGS += -pthread
 
-LDFLAGS = -Wl,--gc-sections -flto=auto
 AR = ar
 ARFLAGS = rcs
 
-SRC = amast.c amast_test.c
-OBJ = amast.o amast_test.o
-HEADER = amast.h amast_test.h
+SRC = amast.c
+OBJ = amast.o
+HEADER = amast.h
 
 LIB = libamast.a
 
-.PHONY: all test clean lib
+.PHONY: all clean lib
 
-all: test lib
-
-test: $(OBJ)
-	$(CC) $(CFLAGS) -ggdb $(OBJ) -o amast_test
-	./amast_test
+all: lib
 
 clean:
-	rm -f $(OBJ) amast_test $(LIB)
+	rm -f $(OBJ) $(LIB)
 
 lib: amast.o
 	ar rcs $(LIB) amast.o
