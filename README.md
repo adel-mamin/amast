@@ -515,16 +515,16 @@ Copied from builds/posix/libs/library_sizes.rst
 
 Library name | Code size [kB] | Data size [kB]
 -------------|----------------|---------------
-ao_cooperative | 2.30 | 0.58
-ao_preemptive | 2.26 | 0.57
+ao_cooperative | 2.91 | 1.66
+ao_preemptive | 2.83 | 1.65
 dlist | 0.99 | 0.01
-event | 5.77 | 1.10
+event | 6.19 | 0.08
 fsm | 0.64 | 0.01
-hsm | 2.35 | 0.01
+hsm | 2.34 | 0.01
 onesize | 1.01 | 0.01
 ringbuf | 1.06 | 0.01
 slist | 0.92 | 0.01
-timer | 1.01 | 0.01
+timer | 1.03 | 0.01
 
 ## How To Compile For Amast Development
 <a name="how-to-compile"></a>
