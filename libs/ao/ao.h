@@ -279,13 +279,19 @@ void am_ao_publish_exclude(
  * <a href="https://amast.readthedocs.io/event.html">Event Ownership Diagram</a>
  * to understand the limitations.
  *
+ * The subscriber list is captured at the beginning of publication.
+ *
+ * Subscribers that are unregistered or replaced during publication
+ * may be skipped. Subscribers added after the list is captured
+ * do not receive the event.
+ *
  * @param event   the event to publish
  * @param margin  the number of free event queue slots to be available in each
  *                subscribed active object after the event is pushed
  *                to their event queues
  *
- * @retval true   the event was delivered to all subscribed active objects
- * @retval false  at least one delivery has failed
+ * @retval true   no attempted event delivery failed
+ * @retval false  at least one attempted event delivery failed
  */
 bool am_ao_publish_x(const struct am_event* event, int margin);
 
@@ -329,6 +335,16 @@ void am_ao_publish(const struct am_event* event);
  * calling this function. Please consult the
  * <a href="https://amast.readthedocs.io/event.html">Event Ownership Diagram</a>
  * to understand the limitations.
+ *
+ * The caller must ensure that the recipient active object
+ * has registered its asynchronous event handler and remains
+ * registered throughout the call.
+ *
+ * Posting to an active object that has not started or has
+ * already terminated is a programming error.
+ *
+ * The caller must synchronize direct event producers with
+ * active object termination.
  *
  * @param ao      the event is posted to this active object
  * @param event   the event to post
@@ -380,6 +396,16 @@ void am_ao_post_fifo(struct am_ao* ao, const struct am_event* event);
  * calling this function. Please consult the
  * <a href="https://amast.readthedocs.io/event.html">Event Ownership Diagram</a>
  * to understand the limitations.
+ *
+ * The caller must ensure that the recipient active object
+ * has registered its asynchronous event handler and remains
+ * registered throughout the call.
+ *
+ * Posting to an active object that has not started or has
+ * already terminated is a programming error.
+ *
+ * The caller must synchronize direct event producers with
+ * active object termination.
  *
  * @param ao      the event is posted to this active object
  * @param event   the event to post
@@ -584,6 +610,9 @@ void am_ao_subscribe(const struct am_ao* ao, uint16_t event);
  *
  * Unsubscribing does not remove events already posted to the
  * active object's event queue.
+ *
+ * A publication already in progress may still deliver the event
+ * after this function returns.
  *
  * @param ao     active object to unsubscribe
  * @param event  the event ID to unsubscribe from
