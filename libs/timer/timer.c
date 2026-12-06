@@ -197,3 +197,18 @@ uint32_t am_timer_get_ticks(
 
     return ticks;
 }
+
+/**
+ * Extended timer event constructor.
+ *
+ * @param id   the event ID
+ * @param ctx  the event context
+ *
+ * @return the constructed event
+ */
+struct am_timer_event_x am_timer_event_create_x(uint16_t id, void* ctx) {
+    struct am_timer_event_x e = {0};
+    e.event.event.id = id;
+    e.ctx = ctx;
+    return e;
+}
