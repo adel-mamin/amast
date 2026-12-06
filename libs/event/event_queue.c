@@ -70,7 +70,7 @@ bool am_event_queue_is_valid(const struct am_event_queue* queue) {
 bool am_event_queue_is_empty_unsafe(const struct am_event_queue* queue) {
     AM_ASSERT(queue);
     AM_ASSERT(queue->init_called);
-    return (queue->rd == queue->wr) && !queue->full;
+    return queue->nfree == queue->capacity;
 }
 
 bool am_event_queue_is_empty(const struct am_event_queue* queue) {
@@ -117,8 +117,9 @@ static const struct am_event* am_event_queue_pop_front_unsafe(
         return NULL;
     }
     const struct am_event* event = queue->events[queue->rd];
-    queue->rd = (queue->rd + 1) % queue->capacity;
-    queue->full = 0;
+    if (++queue->rd == queue->capacity) {
+        queue->rd = 0;
+    }
     ++queue->nfree;
 
     return event;
@@ -203,7 +204,6 @@ enum am_rc am_event_queue_try_push_unsafe(
         return AM_RC_ERR;
     }
     AM_ASSERT(queue->nfree > 0);
-    AM_ASSERT(!queue->full);
 
     if (!am_event_is_static(e)) {
         AM_ASSERT(e->ref_counter < AM_EVENT_REF_COUNTER_MAX);
@@ -215,10 +215,9 @@ enum am_rc am_event_queue_try_push_unsafe(
         queue->events[queue->rd] = event;
     } else {
         queue->events[queue->wr] = event;
-        queue->wr = (queue->wr + 1) % queue->capacity;
-    }
-    if (queue->wr == queue->rd) {
-        queue->full = 1;
+        if (++queue->wr == queue->capacity) {
+            queue->wr = 0;
+        }
     }
 
     bool was_empty = queue->capacity == queue->nfree;
@@ -315,7 +314,8 @@ const struct am_event* am_event_queue_peek_unsafe(
         return NULL;
     }
 
-    int pos = (queue->rd + index) % queue->capacity;
+    int remaining = queue->capacity - queue->rd;
+    int pos = (index < remaining) ? queue->rd + index : index - remaining;
 
     return queue->events[pos];
 }

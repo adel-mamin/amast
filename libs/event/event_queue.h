@@ -49,7 +49,6 @@ struct am_event_queue {
 
     struct am_event_alloc* alloc; /**< the event allocator */
 
-    bool full; /**< queue is full */
     /** safety net to catch missing am_event_queue_init() call */
     bool init_called;
 };
