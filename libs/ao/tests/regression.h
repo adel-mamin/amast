@@ -40,41 +40,10 @@
 #endif
 
 /* Bound all cross-task rendezvous; sleeping also yields to the peer. */
-static inline void wait_flag(const bool* flag) {
-    uint32_t start = am_time_get_ms();
-    while (!AM_ATOMIC_LOAD_N(flag)) {
-        assert((uint32_t)(am_time_get_ms() - start) < 5000U);
-        am_sleep_ms(1);
-    }
-}
-
-static inline void wait_count(int count) {
-    uint32_t start = am_time_get_ms();
-    while (am_ao_get_count() != count) {
-        assert((uint32_t)(am_time_get_ms() - start) < 5000U);
-        am_sleep_ms(1);
-    }
-}
-
-AM_NORETURN static inline void unexpected_event(
-    void* ctx, const struct am_event* event
-) {
-    (void)ctx;
-    (void)event;
-    assert(0);
-}
-
-static inline void init_libraries(void) {
-    am_pal_global_init(NULL);
-    am_ao_global_init(&(struct am_ao_global_cfg){
-        .crit_enter = am_crit_enter, .crit_exit = am_crit_exit
-    });
-}
-
-static inline void deinit_libraries(void) {
-    assert(am_ao_get_count() == 0);
-    am_ao_global_deinit();
-    am_pal_global_deinit();
-}
+void wait_flag(const bool* flag);
+void wait_count(int count);
+void unexpected_event(void* ctx, const struct am_event* event);
+void init_libraries(void);
+void deinit_libraries(void);
 
 #endif

@@ -139,7 +139,7 @@ if pal_backend != 'stubs'
 
     e = executable(
         'publish_shared_preemptive',
-        ['tests' / 'publish_shared.c'],
+        ['tests' / 'publish_shared.c', 'tests' / 'regression.c'],
         dependencies: [
             libao_preemptive_dep,
             libpal_dep,
@@ -154,8 +154,10 @@ if pal_backend != 'stubs'
         foreach name : ['timer', 'empty', 'init_stop', 'crash_dump', 'timer_race']
             e = executable(
                 name + '_' + mode,
-                ['tests' / (name + '.c')],
-                c_args: (name == 'init_stop' and mode == 'preemptive') ? ['-DAM_TEST_PREEMPTIVE'] : [],
+                ['tests' / (name + '.c'), 'tests' / 'regression.c'],
+                c_args: [
+                    (name == 'init_stop' and mode == 'preemptive') ? ['-DAM_TEST_PREEMPTIVE'] : [],
+                ],
                 dependencies: [ao_dep, libpal_dep, libassert_dep],
                 include_directories: [include_directories('tests')])
             test(name + '_' + mode, e, suite: 'ao')
@@ -163,7 +165,7 @@ if pal_backend != 'stubs'
         # Provide our own assertion hook for the optional negative test.
         e = executable(
             'timer_cfg_' + mode,
-            ['tests' / 'timer_cfg.c'],
+            ['tests' / 'timer_cfg.c', 'tests' / 'regression.c'],
             dependencies: [ao_dep, libpal_dep],
             include_directories: [include_directories('tests')])
         test('timer_cfg_' + mode, e, suite: 'ao')
