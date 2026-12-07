@@ -72,17 +72,6 @@ struct am_ao {
     uint8_t prio;  /**< logical priority, immutable while started */
     uint8_t index; /**< internal AO registry index and event handler ID */
     int task_id;   /**< task handle */
-    /**
-     * Init event. Can be NULL.
-     *
-     * The event is not freed by the active object library.
-     * The caller must keep the event valid until the active
-     * object's initialization handler has completed.
-     *
-     * In preemptive mode, the initialization handler may
-     * execute after am_ao_start() returns.
-     */
-    const struct am_event* init_event;
     /** safety net to catch missing am_ao_init() call */
     bool init_called;
     /** am_ao_start() call was made for the AO */
@@ -517,7 +506,7 @@ struct am_ao_cfg {
      * mode AOs may share a priority, which is passed to the PAL task.
      */
     int prio;
-    /** The active object's event queue. */
+    /** The active object's event queue. Reserved for the AO while started. */
     const struct am_event** queue;
     /** The event queue size [sizeof(struct am_event *)]. */
     int queue_size;
@@ -527,8 +516,9 @@ struct am_ao_cfg {
     int stack_size;
     /**
      * Init event. Can be NULL.
-     * The event is not freed. The caller is responsible
-     * for freeing the event after the call.
+     * The event is not freed by the AO library. The caller must keep it
+     * valid until the initialization handler returns. In preemptive mode
+     * the handler may run after am_ao_start() returns.
      */
     const struct am_event* init_event;
 };

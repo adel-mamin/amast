@@ -61,13 +61,11 @@ enum am_task_state {
 struct am_task {
     /** libuv thread handle */
     uv_thread_t thread;
-    /** mutex protecting notification state */
-    uv_mutex_t mutex;
     /** condition variable for signaling */
     uv_cond_t cond;
     /** task lifecycle state protected by am_tasks_mutex_ */
     enum am_task_state state;
-    /** flag to track notification state */
+    /** pending notification protected by am_tasks_mutex_ */
     bool notified;
     /** priority hint */
     int prio;
@@ -86,7 +84,7 @@ struct am_task {
 static struct am_task task_main_ = {0};
 static struct am_task am_tasks_[AM_TASK_NUM_MAX] = {0};
 
-/* Protects task descriptor lifetimes and the startup gate. */
+/* Protects task descriptor lifetimes, the startup gate and notifications. */
 static uv_mutex_t am_tasks_mutex_;
 static uv_cond_t am_tasks_cond_;
 static bool init_gate_open_;
@@ -227,7 +225,6 @@ static bool am_task_is_joinable(const struct am_task* task) {
 /* Called with am_tasks_mutex_ locked, after the final task access. */
 static void am_task_release(struct am_task* task) {
     uv_cond_destroy(&task->cond);
-    uv_mutex_destroy(&task->mutex);
     task->state = AM_TASK_STATE_FREE;
     am_tasks_signal();
 }
@@ -345,7 +342,6 @@ int am_task_start(struct am_task_cfg* cfg) {
     task->name = cfg->name;
 
     task->prio = cfg->prio;
-    am_mutex_init(&task->mutex);
     am_cond_init(&task->cond);
 
     int rc = uv_thread_create(&task->thread, task_entry_wrapper, task);
@@ -367,12 +363,8 @@ void am_task_notify(int task_id) {
     am_tasks_lock();
 
     AM_ASSERT(am_task_is_alive(t));
-    /* Keep the descriptor allocated until notification completes.
-     * Lock order: task table, then task mutex. */
-    uv_mutex_lock(&t->mutex);
     t->notified = true;
     uv_cond_signal(&t->cond);
-    uv_mutex_unlock(&t->mutex);
 
     am_tasks_unlock();
 }
@@ -383,13 +375,13 @@ void am_task_wait(int task_id) {
     }
     AM_ASSERT(task_id == am_task_get_own_id());
     struct am_task* t = am_task_get_hnd(task_id);
-    /* Only the task itself can wait, so its descriptor remains valid. */
-    uv_mutex_lock(&t->mutex);
+    /* Waiting releases the task-table mutex until notified. */
+    am_tasks_lock();
     while (!t->notified) {
-        uv_cond_wait(&t->cond, &t->mutex);
+        uv_cond_wait(&t->cond, &am_tasks_mutex_);
     }
     t->notified = false;
-    uv_mutex_unlock(&t->mutex);
+    am_tasks_unlock();
 }
 
 int am_mutex_create(void) {
@@ -552,7 +544,6 @@ void* am_pal_global_init(void* arg) {
     struct am_task* task = &task_main_;
     memset(task, 0, sizeof(*task));
     task->thread = uv_thread_self();
-    am_mutex_init(&task->mutex);
     am_cond_init(&task->cond);
     task->state = AM_TASK_STATE_RUNNING;
     uv_key_set(&am_task_key_, task);

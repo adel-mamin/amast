@@ -82,6 +82,40 @@ static void test_allocate(
     am_event_free(alloc, e);
 }
 
+/* Exercise exact matches and every size between adjacent pool sizes. */
+static void test_all_pools(void) {
+    enum { BLOCK_STEP = 8, POOL_SIZE = AM_EVENT_POOLS_NUM_MAX * BLOCK_STEP };
+    static char pools[AM_EVENT_POOLS_NUM_MAX][POOL_SIZE] AM_ALIGNED(BLOCK_STEP);
+    struct am_event_alloc alloc;
+    am_event_alloc_init(&alloc);
+
+    for (int i = 0; i < AM_EVENT_POOLS_NUM_MAX; ++i) {
+        int block_size = (i + 1) * BLOCK_STEP;
+        am_event_alloc_add_pool(
+            &alloc, pools[i], POOL_SIZE, block_size, BLOCK_STEP
+        );
+        AM_ASSERT(
+            am_event_alloc_get_nblocks(&alloc, i) == POOL_SIZE / block_size
+        );
+    }
+    AM_ASSERT(am_event_alloc_get_num(&alloc) == AM_EVENT_POOLS_NUM_MAX);
+
+    for (int size = (int)sizeof(struct am_event); size <= POOL_SIZE; ++size) {
+        int index = (size - 1) / BLOCK_STEP;
+        int nfree = am_event_alloc_get_nfree(&alloc, index);
+        AM_ASSERT(
+            am_event_allocate_x(&alloc, AM_EVT_USER, size, nfree) == NULL
+        );
+        const struct am_event* event =
+            am_event_allocate(&alloc, AM_EVT_USER, size);
+        AM_ASSERT(event->pool_index_plus_one == index + 1);
+        AM_ASSERT(am_event_alloc_get_nfree(&alloc, index) == nfree - 1);
+        AM_ASSERT(am_event_alloc_get_nfree_min(&alloc, index) == nfree - 1);
+        am_event_free(&alloc, event);
+        AM_ASSERT(am_event_alloc_get_nfree(&alloc, index) == nfree);
+    }
+}
+
 /* cppcheck-suppress-begin constParameterCallback */
 static bool test_event_pop_handle(void* ctx, const struct am_event* event) {
     AM_ASSERT(ctx);
@@ -1157,6 +1191,7 @@ int main(void) {
         test_allocate(&ea, sizeof(buf5), /*pool_index_plus_one=*/5);
     }
 
+    test_all_pools();
     test_am_event_queue(/*capacity=*/1, /*rdwr_num=*/0);
     test_am_event_queue(/*capacity=*/1, /*rdwr_num=*/1);
     test_am_event_queue(/*capacity=*/2, /*rdwr_num=*/1);

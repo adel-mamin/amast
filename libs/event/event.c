@@ -67,24 +67,21 @@ struct am_event* am_event_allocate_x(
     AM_ASSERT(alloc->npools > 0);
     AM_ASSERT(alloc->npools <= AM_EVENT_POOL_INDEX_MAX);
     int maxind = alloc->npools - 1;
-    AM_ASSERT(size <= am_onesize_get_block_size(&alloc->pools[maxind]));
+    AM_ASSERT(size <= alloc->pools[maxind].block_size);
     AM_ASSERT(size >= (int)sizeof(struct am_event));
     AM_ASSERT(event_id >= AM_EVT_USER);
     AM_ASSERT(margin >= 0);
 
-    /* find allocator using binary search */
+    /* Find the smallest suitable pool using binary search. */
     int left = 0;
     int right = maxind;
     while (left < right) {
         int mid = (left + right) / 2;
-        int onesize = am_onesize_get_block_size(&alloc->pools[mid]);
+        int onesize = alloc->pools[mid].block_size;
         if (size > onesize) {
             left = mid + 1;
-        } else if (size < onesize) {
-            right = mid;
         } else {
-            left = mid;
-            break;
+            right = mid;
         }
     }
     am_event_crit_enter();

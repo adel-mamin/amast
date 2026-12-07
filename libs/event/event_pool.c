@@ -28,6 +28,7 @@
  * Event pools API implementation.
  */
 
+#include <stdint.h>
 #include <string.h>
 
 #include "common/alignment.h"
@@ -50,8 +51,7 @@ void am_event_alloc_add_pool(
     AM_ASSERT(block_size >= (int)sizeof(struct am_event));
     AM_ASSERT(alloc->npools < AM_EVENT_POOLS_NUM_MAX);
     if (alloc->npools > 0) {
-        int prev_size =
-            am_onesize_get_block_size(&alloc->pools[alloc->npools - 1]);
+        int prev_size = alloc->pools[alloc->npools - 1].block_size;
         AM_ASSERT(block_size > prev_size);
     }
 
@@ -70,7 +70,7 @@ int am_event_alloc_get_nfree_min(struct am_event_alloc* alloc, int index) {
     AM_ASSERT(index < alloc->npools);
 
     am_event_crit_enter();
-    int nfree = am_onesize_get_nfree_min(&alloc->pools[index]);
+    int nfree = alloc->pools[index].nfree_min;
     am_event_crit_exit();
 
     return nfree;
@@ -81,7 +81,7 @@ int am_event_alloc_get_nfree(struct am_event_alloc* alloc, int index) {
     AM_ASSERT(index < alloc->npools);
 
     am_event_crit_enter();
-    int nfree = am_onesize_get_nfree(&alloc->pools[index]);
+    int nfree = alloc->pools[index].nfree;
     am_event_crit_exit();
 
     return nfree;
@@ -91,7 +91,7 @@ int am_event_alloc_get_nblocks(struct am_event_alloc* alloc, int index) {
     AM_ASSERT(index >= 0);
     AM_ASSERT(index < alloc->npools);
 
-    return am_onesize_get_nblocks(&alloc->pools[index]);
+    return alloc->pools[index].ntotal;
 }
 
 int am_event_alloc_get_num(const struct am_event_alloc* alloc) {
@@ -111,7 +111,7 @@ int am_event_alloc_get_num(const struct am_event_alloc* alloc) {
 static void am_event_log_cb(void* ctx, int index, const char* buf, int size) {
     AM_ASSERT(ctx);
     AM_ASSERT(buf);
-    AM_ASSERT(AM_ALIGNOF_PTR(buf) >= AM_ALIGNOF(am_event_t));
+    AM_ASSERT(((uintptr_t)buf & (uintptr_t)(AM_ALIGNOF(am_event_t) - 1)) == 0);
     AM_ASSERT(size >= (int)sizeof(struct am_event));
 
     struct am_event_log_ctx* log = (struct am_event_log_ctx*)ctx;

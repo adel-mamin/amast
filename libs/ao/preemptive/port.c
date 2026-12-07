@@ -26,6 +26,7 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 
 #include "common/prio.h"
 #include "common/compiler.h"
@@ -61,6 +62,10 @@ static void am_ao_task_init(void* param) {
     struct am_ao_state* me = &am_ao_state_;
     int task_id = am_task_get_own_id();
 
+    /* The queue is still empty and not registered for delivery. */
+    const struct am_event* init_event = ao->event_queue.events[0];
+    ao->event_queue.events[0] = NULL;
+
     am_event_crit_enter();
 
     AM_ATOMIC_STORE_N(&ao->task_id, task_id);
@@ -71,7 +76,7 @@ static void am_ao_task_init(void* param) {
     am_event_async_register_with_id(&me->async_hub, ao, ao->index, ao->prio);
 
     if (ao->user_init_handler) {
-        ao->user_init_handler(ao->ctx, ao->init_event);
+        ao->user_init_handler(ao->ctx, init_event);
     }
 }
 
@@ -162,7 +167,9 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     ao->prio = (uint8_t)cfg->prio;
     ao->name = cfg->name;
-    ao->init_event = cfg->init_event;
+    /* Borrow the first unused queue slot until task initialization.
+     * This is not a queued event and does not acquire a reference. */
+    ao->event_queue.events[0] = cfg->init_event;
     ao->stop_requested = false;
     AM_ATOMIC_STORE_N(&ao->task_id, AM_TASK_ID_NONE);
 

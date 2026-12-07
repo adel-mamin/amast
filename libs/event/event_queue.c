@@ -97,7 +97,7 @@ int am_event_queue_get_capacity(const struct am_event_queue* queue) {
  *
  * Takes O(1) to complete.
  *
- * Thread unsafe.
+ * The caller validates the queue and holds the event critical section.
  *
  * @param queue  the event queue
  *
@@ -106,9 +106,6 @@ int am_event_queue_get_capacity(const struct am_event_queue* queue) {
 static const struct am_event* am_event_queue_pop_front_unsafe(
     struct am_event_queue* queue
 ) {
-    AM_ASSERT(queue);
-    AM_ASSERT(queue->events);
-
     if (queue->nfree == queue->capacity) {
         return NULL;
     }
@@ -292,6 +289,9 @@ enum am_rc am_event_queue_pop_front_with_cb(
 int am_event_queue_flush_unsafe(
     struct am_event_queue* queue, struct am_event_alloc* alloc
 ) {
+    AM_ASSERT(queue);
+    AM_ASSERT(queue->events);
+
     int cnt = 0;
     const struct am_event* e = NULL;
     while ((e = am_event_queue_pop_front_unsafe(queue)) != NULL) {
@@ -309,7 +309,7 @@ const struct am_event* am_event_queue_peek_unsafe(
     AM_ASSERT(queue->events);
     AM_ASSERT(index >= 0);
 
-    if (index >= am_event_queue_get_nbusy_unsafe(queue)) {
+    if (index >= (queue->capacity - queue->nfree)) {
         return NULL;
     }
 

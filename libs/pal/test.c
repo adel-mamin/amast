@@ -285,6 +285,34 @@ static void test_ping_pong(void) {
     am_pal_global_deinit();
 }
 
+/* Multiple tasks wait independently while sharing the notification lock. */
+static void test_parallel_notifications(void) {
+    begin();
+    enum { WORKERS = 4, ROUNDS = 2000 };
+    struct ping_ctx contexts[WORKERS] = {0};
+    int ids[WORKERS] = {0};
+    int main_id = am_task_get_own_id();
+    for (int i = 0; i < WORKERS; ++i) {
+        contexts[i].main_id = main_id;
+        contexts[i].rounds = ROUNDS;
+        ids[i] =
+            start_task(NULL, ping_worker, &contexts[i], AM_TASK_FLAG_WAIT_INIT);
+    }
+    am_task_init_wait();
+    for (int round = 1; round <= ROUNDS; ++round) {
+        for (int i = 0; i < WORKERS; ++i) {
+            am_task_notify(ids[i]);
+        }
+        /* Notifications may coalesce. Check each worker's progress. */
+        for (int i = 0; i < WORKERS; ++i) {
+            while (get_value(&contexts[i].completed) != round) {
+                am_task_wait(main_id);
+            }
+        }
+    }
+    am_pal_global_deinit();
+}
+
 struct count_ctx {
     int mutex;
     int count;
@@ -597,6 +625,7 @@ int main(void) {
     RUN(test_self_notify);
     RUN(test_deinit_before_barrier);
     RUN(test_ping_pong);
+    RUN(test_parallel_notifications);
     RUN(test_mutex_lifecycle);
     RUN(test_concurrent_mutex_create);
     test_mutual_exclusion(true);

@@ -29,7 +29,7 @@ enum { EVT_INIT = AM_EVT_USER, EVT_PENDING };
 
 struct test_ctx {
     struct am_ao ao;
-    const struct am_event* queue[2];
+    const struct am_event* queue[1];
     struct am_event init_event;
     bool start_returned;
     bool initialized;
@@ -46,11 +46,14 @@ static void init(void* arg, const struct am_event* event) {
     assert(event->id == EVT_INIT);
     assert(am_ao_get_own_prio() == AM_PRIO_MID);
     assert(am_ao_get_count() == 1);
+    assert(am_ao_event_queue_is_empty(&ctx->ao));
     ctx->initialized = true;
 
     /* Termination from init must discard queued events, not dispatch them. */
     static const struct am_event pending = {.id = EVT_PENDING};
     am_ao_post_fifo(&ctx->ao, &pending);
+    assert(event == &ctx->init_event);
+    assert(event->ref_counter == 0);
     am_ao_stop(&ctx->ao);
 }
 

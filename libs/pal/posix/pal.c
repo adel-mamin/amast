@@ -73,13 +73,11 @@ enum am_task_state {
 struct am_task {
     /** pthread data */
     pthread_t thread;
-    /** mutex protecting notification state */
-    pthread_mutex_t mutex;
     /** condition variable for signaling */
     pthread_cond_t cond;
     /** task lifecycle state protected by am_tasks_mutex_ */
     enum am_task_state state;
-    /** flag to track notification state */
+    /** pending notification protected by am_tasks_mutex_ */
     bool notified;
     /** init function */
     void (*init_fn)(void* arg);
@@ -96,7 +94,7 @@ struct am_task {
 static struct am_task task_main_ = {0};
 static struct am_task am_tasks_[AM_TASK_NUM_MAX] = {0};
 
-/* Protects task descriptor lifetimes and the startup gate. */
+/* Protects task descriptor lifetimes, the startup gate and notifications. */
 static pthread_mutex_t am_tasks_mutex_;
 static pthread_mutex_t am_crit_mutex_;
 static pthread_cond_t am_tasks_cond_;
@@ -201,8 +199,6 @@ static bool am_task_is_joinable(const struct am_task* task) {
 /* Called with am_tasks_mutex_ locked, after the final task access. */
 static void am_task_release(struct am_task* task) {
     int rc = pthread_cond_destroy(&task->cond);
-    AM_ASSERT(0 == rc);
-    rc = pthread_mutex_destroy(&task->mutex);
     AM_ASSERT(0 == rc);
     task->state = AM_TASK_STATE_FREE;
     am_tasks_signal();
@@ -335,8 +331,6 @@ int am_task_start(struct am_task_cfg* cfg) {
     task->flags = cfg->flags;
     task->name = cfg->name;
 
-    am_mutex_init(&task->mutex);
-
     int ret = pthread_cond_init(&task->cond, /*attr=*/NULL);
     AM_ASSERT(0 == ret);
 
@@ -389,14 +383,8 @@ void am_task_notify(int task_id) {
     struct am_task* t = am_task_get_hnd(task_id);
     am_tasks_lock();
     AM_ASSERT(am_task_is_alive(t));
-    /* Keep the descriptor allocated until notification completes.
-     * Lock order: task table, then task mutex. */
-    int rc = pthread_mutex_lock(&t->mutex);
-    AM_ASSERT(0 == rc);
     t->notified = true;
-    rc = pthread_cond_signal(&t->cond);
-    AM_ASSERT(0 == rc);
-    rc = pthread_mutex_unlock(&t->mutex);
+    int rc = pthread_cond_signal(&t->cond);
     AM_ASSERT(0 == rc);
     am_tasks_unlock();
 }
@@ -407,16 +395,14 @@ void am_task_wait(int task_id) {
     }
     AM_ASSERT(task_id == am_task_get_own_id());
     struct am_task* t = am_task_get_hnd(task_id);
-    /* Only the task itself can wait, so its descriptor remains valid. */
-    int rc = pthread_mutex_lock(&t->mutex);
-    AM_ASSERT(0 == rc);
+    /* Waiting releases the task-table mutex until notified. */
+    am_tasks_lock();
     while (!t->notified) {
-        rc = pthread_cond_wait(&t->cond, &t->mutex);
+        int rc = pthread_cond_wait(&t->cond, &am_tasks_mutex_);
         AM_ASSERT(0 == rc);
     }
     t->notified = false;
-    rc = pthread_mutex_unlock(&t->mutex);
-    AM_ASSERT(0 == rc);
+    am_tasks_unlock();
 }
 
 int am_mutex_create(void) {
@@ -595,7 +581,6 @@ void* am_pal_global_init(void* arg) {
     memset(task, 0, sizeof(*task));
 
     task->thread = pthread_self();
-    am_mutex_init(&task->mutex);
 
     ret = pthread_cond_init(&task->cond, /*attr=*/NULL);
     AM_ASSERT(0 == ret);
