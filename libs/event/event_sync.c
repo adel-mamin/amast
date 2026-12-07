@@ -80,8 +80,11 @@ bool am_event_sync_is_pubsub_enabled(const struct am_event_sync_hub* hub) {
     return (hub->subscriptions != NULL);
 }
 
-void am_event_sync_subscribe(
-    struct am_event_sync_hub* hub, int handler_id, uint16_t event_id
+static void am_event_sync_update_subscription(
+    struct am_event_sync_hub* hub,
+    int handler_id,
+    uint16_t event_id,
+    bool subscribe
 ) {
     AM_ASSERT(hub);
     AM_ASSERT(hub->subscriptions);
@@ -95,27 +98,24 @@ void am_event_sync_subscribe(
     AM_ASSERT(si < hub->subscription_count);
 
     int li = handler_id / 8;
-    hub->subscriptions[si].list[li] |=
-        (uint8_t)(1U << (unsigned)(handler_id % 8));
+    uint8_t mask = (uint8_t)(1U << (unsigned)(handler_id % 8));
+    if (subscribe) {
+        hub->subscriptions[si].list[li] |= mask;
+    } else {
+        hub->subscriptions[si].list[li] &= (uint8_t)~mask;
+    }
+}
+
+void am_event_sync_subscribe(
+    struct am_event_sync_hub* hub, int handler_id, uint16_t event_id
+) {
+    am_event_sync_update_subscription(hub, handler_id, event_id, true);
 }
 
 void am_event_sync_unsubscribe(
     struct am_event_sync_hub* hub, int handler_id, uint16_t event_id
 ) {
-    AM_ASSERT(hub);
-    AM_ASSERT(hub->subscriptions);
-
-    AM_ASSERT(handler_id >= 0);
-    AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
-    AM_ASSERT(hub->handlers[handler_id].fn);
-    AM_ASSERT(event_id >= AM_EVT_USER);
-
-    int si = event_id - AM_EVT_USER;
-    AM_ASSERT(si < hub->subscription_count);
-
-    int li = handler_id / 8;
-    hub->subscriptions[si].list[li] &=
-        (uint8_t)~(1U << (unsigned)(handler_id % 8));
+    am_event_sync_update_subscription(hub, handler_id, event_id, false);
 }
 
 void am_event_sync_unsubscribe_all(

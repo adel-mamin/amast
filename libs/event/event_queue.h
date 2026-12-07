@@ -46,11 +46,11 @@
  * events must receive the allocator from which those events were allocated.
  */
 struct am_event_queue {
-    int rd;        /**< read index */
-    int wr;        /**< write index */
-    int nfree;     /**< number of free slots */
-    int nfree_min; /**< minimum number of free slots observed so far */
-    int capacity;  /**< queue capacity [number of items of isize] */
+    uint16_t rd;        /**< read index */
+    uint16_t wr;        /**< write index */
+    uint16_t nfree;     /**< number of free slots */
+    uint16_t nfree_min; /**< minimum number of free slots observed so far */
+    uint16_t capacity;  /**< queue capacity [number of items of isize] */
     const struct am_event** events; /**< event queue */
 };
 
@@ -87,7 +87,9 @@ extern "C" {
 #endif
 
 /**
- * Initialized event queue with a array of event pointers.
+ * Initialize event queue with an array of event pointers.
+ *
+ * The capacity must be in range [1, UINT16_MAX].
  *
  * @param queue    the queue
  * @param events   the array of event pointers

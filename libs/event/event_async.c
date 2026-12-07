@@ -75,8 +75,11 @@ bool am_event_async_is_pubsub_enabled(struct am_event_async_hub* hub) {
     return AM_ATOMIC_LOAD_N(&hub->subscriptions) != NULL;
 }
 
-void am_event_async_subscribe(
-    struct am_event_async_hub* hub, int handler_id, uint16_t event_id
+static void am_event_async_update_subscription(
+    struct am_event_async_hub* hub,
+    int handler_id,
+    uint16_t event_id,
+    bool subscribe
 ) {
     AM_ASSERT(handler_id >= 0);
     AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
@@ -87,37 +90,30 @@ void am_event_async_subscribe(
     AM_ASSERT(si < hub->subscription_count);
 
     int li = handler_id / 8;
+    uint8_t mask = (uint8_t)(1U << (unsigned)(handler_id % 8));
 
     am_event_crit_enter();
 
     AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
-    hub->subscriptions[si].list[li] |=
-        (uint8_t)(1U << (unsigned)(handler_id % 8));
+    if (subscribe) {
+        hub->subscriptions[si].list[li] |= mask;
+    } else {
+        hub->subscriptions[si].list[li] &= (uint8_t)~mask;
+    }
 
     am_event_crit_exit();
+}
+
+void am_event_async_subscribe(
+    struct am_event_async_hub* hub, int handler_id, uint16_t event_id
+) {
+    am_event_async_update_subscription(hub, handler_id, event_id, true);
 }
 
 void am_event_async_unsubscribe(
     struct am_event_async_hub* hub, int handler_id, uint16_t event_id
 ) {
-    AM_ASSERT(handler_id >= 0);
-    AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
-    AM_ASSERT(event_id >= AM_EVT_USER);
-    AM_ASSERT(hub->subscriptions != NULL);
-
-    int si = event_id - AM_EVT_USER;
-    AM_ASSERT(si < hub->subscription_count);
-
-    int li = handler_id / 8;
-
-    am_event_crit_enter();
-
-    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
-
-    hub->subscriptions[si].list[li] &=
-        (uint8_t)~(1U << (unsigned)(handler_id % 8));
-
-    am_event_crit_exit();
+    am_event_async_update_subscription(hub, handler_id, event_id, false);
 }
 
 /* The caller holds the event critical section and validates handler_id. */

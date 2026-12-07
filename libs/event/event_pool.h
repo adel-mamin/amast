@@ -46,6 +46,7 @@ void am_event_alloc_init(struct am_event_alloc* alloc);
  * Add event memory pool.
  *
  * Event memory pools must be added in the order of increasing block sizes.
+ * Each pool must contain at most UINT16_MAX blocks.
  *
  * Thread unsafe.
  *

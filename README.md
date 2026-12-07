@@ -518,10 +518,10 @@ Library name | Code size [kB] | Data size [kB]
 ao_cooperative | 2.93 | 0.83
 ao_preemptive | 2.69 | 0.74
 dlist | 0.99 | 0.01
-event | 6.43 | 0.08
+event | 6.24 | 0.08
 fsm | 0.64 | 0.01
 hsm | 2.34 | 0.01
-onesize | 0.96 | 0.01
+onesize | 1.01 | 0.01
 ringbuf | 1.06 | 0.01
 slist | 0.92 | 0.01
 timer | 1.03 | 0.01

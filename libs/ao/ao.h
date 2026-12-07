@@ -689,8 +689,10 @@ void am_ao_crash_dump_event_queues_unsafe(
 /**
  * Log last event of every active object.
  *
- * Used for debugging. The caller must prevent concurrent active object
- * start and stop operations and keep the active objects valid.
+ * Used for debugging. Event IDs are best-effort diagnostic information
+ * and must not be used for synchronization. The caller must prevent
+ * concurrent active object start and stop operations and keep the
+ * active objects valid.
  *
  * @param log  the logging callback
  */

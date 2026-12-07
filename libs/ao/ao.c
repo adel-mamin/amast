@@ -266,7 +266,7 @@ void am_ao_log_last_events(void (*log)(const char* name, uint16_t event)) {
         if (!ao) {
             continue;
         }
-        log(ao->name, /*event=*/AM_ATOMIC_LOAD_N(&ao->last_event));
+        log(ao->name, /*event=*/AM_ATOMIC_LOAD_RELAXED_N(&ao->last_event));
     }
 }
 

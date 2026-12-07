@@ -29,6 +29,9 @@
  * Onesize memory allocator unit tests.
  */
 
+#include <stdint.h>
+#include <stddef.h>
+
 #include "common/macros.h"
 #include "common/alignment.h"
 #include "slist/slist.h"
@@ -84,8 +87,42 @@ static void test_free_list(void) {
     AM_ASSERT(am_onesize_allocate(&ma) == a);
 }
 
+/* Exercise bump allocation, exhaustion and recycling at UINT16_MAX blocks. */
+static void test_max_capacity(void) {
+    static struct am_slist_item pool[UINT16_MAX];
+    struct am_onesize ma;
+    int capacity = AM_COUNTOF(pool);
+    am_onesize_init(
+        &ma,
+        &(struct am_onesize_cfg){
+            .pool = {.ptr = pool, .size = sizeof(pool)},
+            .block_size = sizeof(pool[0]),
+            .alignment = AM_ALIGNOF(am_slist_item_t)
+        }
+    );
+    AM_ASSERT(am_onesize_get_nblocks(&ma) == capacity);
+    for (int i = 0; i < capacity; ++i) {
+        AM_ASSERT(am_onesize_allocate(&ma) == &pool[i]);
+    }
+    AM_ASSERT(am_onesize_allocate_x(&ma, 0) == NULL);
+    AM_ASSERT(am_onesize_get_nfree_min(&ma) == 0);
+
+    for (int i = 0; i < capacity; ++i) {
+        am_onesize_free(&ma, &pool[i]);
+    }
+    AM_ASSERT(am_onesize_get_nfree(&ma) == capacity);
+    for (int i = capacity; i > 0; --i) {
+        AM_ASSERT(am_onesize_allocate(&ma) == &pool[i - 1]);
+    }
+    AM_ASSERT(am_onesize_allocate_x(&ma, 0) == NULL);
+    am_onesize_free_all(&ma);
+    AM_ASSERT(am_onesize_get_nfree(&ma) == capacity);
+    AM_ASSERT(am_onesize_allocate(&ma) == &pool[0]);
+}
+
 int main(void) {
     test_free_list();
+    test_max_capacity();
     struct am_onesize ma;
     struct test {
         int a;

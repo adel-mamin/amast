@@ -46,9 +46,9 @@ static bool am_ao_handle(void* ctx, const struct am_event* event) {
 
     struct am_ao* ao = ctx;
 
-    AM_ATOMIC_STORE_N(&ao->last_event, event->id);
+    AM_ATOMIC_STORE_RELAXED_N(&ao->last_event, event->id);
     ao->user_event_handler(ao->ctx, event);
-    AM_ATOMIC_STORE_N(&ao->last_event, AM_EVT_EMPTY);
+    AM_ATOMIC_STORE_RELAXED_N(&ao->last_event, AM_EVT_EMPTY);
 
     return true;
 }

@@ -113,6 +113,13 @@
 /** Atomic load operation. */
 #define AM_ATOMIC_LOAD_N(ptr) __atomic_load_n(ptr, __ATOMIC_SEQ_CST)
 
+/** Atomic store without ordering guarantees for other memory accesses. */
+#define AM_ATOMIC_STORE_RELAXED_N(ptr, val) \
+    __atomic_store_n(ptr, val, __ATOMIC_RELAXED)
+
+/** Atomic load without ordering guarantees for other memory accesses. */
+#define AM_ATOMIC_LOAD_RELAXED_N(ptr) __atomic_load_n(ptr, __ATOMIC_RELAXED)
+
 /** Atomic fetch and add operation. */
 #define AM_ATOMIC_FETCH_ADD(ptr, val) \
     __atomic_fetch_add(ptr, val, __ATOMIC_SEQ_CST)

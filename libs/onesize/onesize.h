@@ -32,6 +32,8 @@
 #ifndef AM_ONESIZE_H_INCLUDED
 #define AM_ONESIZE_H_INCLUDED
 
+#include <stdint.h>
+
 #include "common/alignment.h"
 #include "common/macros.h"
 #include "common/types.h"
@@ -43,13 +45,13 @@
 /** Onesize memory allocator descriptor. */
 struct am_onesize {
     void* pool_beg;           /**< the pool memory begin */
-    void* pool_end;           /**< the pool memory end */
     struct am_slist_item* fl; /**< head of the free list, or NULL */
+    int pool_size;            /**< usable pool size [bytes] */
     int block_size;           /**< maximum size of allocated block [bytes] */
-    int nfree;                /**< current number of free blocks */
-    int ntotal;               /**< total number of blocks */
-    int nfree_min; /**< minimum free blocks observed since initialization */
-    int nbump;     /**< bump index */
+    uint16_t nfree;           /**< current number of free blocks */
+    uint16_t ntotal;          /**< total number of blocks */
+    uint16_t nfree_min;       /**< minimum free blocks observed so far */
+    uint16_t nbump;           /**< bump index */
 };
 
 /** Onesize configuration. */
@@ -76,6 +78,8 @@ extern "C" {
  * Allocation requests up to block size bytes from onesize configuration are
  * rounded up to block size bytes and served from a singly-linked
  * list of buffers.
+ *
+ * The number of blocks in the pool must not exceed UINT16_MAX.
  *
  * Due to the simplicity of onesize allocator management,
  * allocations from it are fast.

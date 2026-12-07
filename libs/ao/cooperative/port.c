@@ -60,14 +60,14 @@ static bool am_ao_handle(void* ctx, const struct am_event* event) {
     AM_ASSERT(event);
 
     struct am_ao* ao = ctx;
-    AM_ATOMIC_STORE_N(&ao->last_event, event->id);
+    AM_ATOMIC_STORE_RELAXED_N(&ao->last_event, event->id);
     struct am_ao* previous = am_running_ao_;
     am_running_ao_ = ao;
 
     ao->user_event_handler(ao->ctx, event);
 
     am_running_ao_ = previous;
-    AM_ATOMIC_STORE_N(&ao->last_event, AM_EVT_EMPTY);
+    AM_ATOMIC_STORE_RELAXED_N(&ao->last_event, AM_EVT_EMPTY);
 
     return true;
 }

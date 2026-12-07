@@ -44,11 +44,12 @@ void am_event_queue_init(
     AM_ASSERT(queue);
     AM_ASSERT(events);
     AM_ASSERT(nevents > 0);
+    AM_ASSERT(nevents <= UINT16_MAX);
 
     memset(queue, 0, sizeof(*queue));
 
     queue->events = events;
-    queue->capacity = nevents;
+    queue->capacity = (uint16_t)nevents;
     queue->nfree = queue->nfree_min = queue->capacity;
 }
 
@@ -73,7 +74,7 @@ bool am_event_queue_is_empty(const struct am_event_queue* queue) {
     AM_ASSERT(queue->events);
 
     am_event_crit_enter();
-    bool empty = am_event_queue_is_empty_unsafe(queue);
+    bool empty = (queue->nfree == queue->capacity);
     am_event_crit_exit();
 
     return empty;
@@ -210,7 +211,8 @@ enum am_rc am_event_queue_try_push_unsafe(
     }
 
     if (policy.lifo) {
-        queue->rd = queue->rd ? (queue->rd - 1) : (queue->capacity - 1);
+        queue->rd =
+            (uint16_t)(queue->rd ? (queue->rd - 1) : (queue->capacity - 1));
         queue->events[queue->rd] = event;
     } else {
         queue->events[queue->wr] = event;

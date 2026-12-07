@@ -964,6 +964,42 @@ static void test_event_sync_publish_handler_unregisters_and_reuses_later_id(
     AM_ASSERT(ctx.replacement_called == 0);
 }
 
+/* Exercise both ring indices at the maximum supported capacity. */
+static void test_event_queue_max_capacity(void) {
+    static const struct am_event* storage[UINT16_MAX];
+    static const struct am_event a = {.id = AM_EVT_USER};
+    static const struct am_event b = {.id = AM_EVT_USER + 1};
+    struct am_event_queue q;
+    int capacity = AM_COUNTOF(storage);
+    am_event_queue_init(&q, storage, capacity);
+    AM_ASSERT(am_event_queue_get_capacity(&q) == capacity);
+
+    for (int i = 0; i < capacity; ++i) {
+        am_event_queue_push_back(&q, &a);
+    }
+    AM_ASSERT(am_event_queue_get_nbusy_unsafe(&q) == capacity);
+    AM_ASSERT(am_event_queue_get_nfree_min(&q) == 0);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, capacity - 1) == &a);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, capacity) == NULL);
+
+    enum am_rc rc = am_event_queue_pop_front_with_cb(&q, NULL, NULL, NULL);
+    AM_ASSERT(AM_RC_OK == rc);
+    am_event_queue_push_back(&q, &b);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, capacity - 1) == &b);
+    AM_ASSERT(am_event_queue_flush_unsafe(&q, NULL) == capacity);
+    AM_ASSERT(am_event_queue_is_empty(&q));
+
+    /* A fresh queue starts at index zero; LIFO insertion wraps to the end. */
+    am_event_queue_deinit(&q);
+    am_event_queue_init(&q, storage, capacity);
+    am_event_queue_push_front(&q, &b);
+    am_event_queue_push_front(&q, &a);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, 0) == &a);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, 1) == &b);
+    AM_ASSERT(am_event_queue_flush_unsafe(&q, NULL) == 2);
+    am_event_queue_deinit(&q);
+}
+
 int main(void) {
     const int align = AM_ALIGNOF(am_event_t);
     {
@@ -1048,6 +1084,7 @@ int main(void) {
     test_am_event_queue(/*capacity=*/2, /*rdwr_num=*/1);
     test_am_event_queue(/*capacity=*/3, /*rdwr_num=*/3);
 
+    test_event_queue_max_capacity();
     test_event_queue_allocator();
     test_event_async_publish_two_succeed_two_fail();
     test_event_async_publish_one_fail_one_succeeds();

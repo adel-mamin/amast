@@ -42,11 +42,11 @@ static void am_assert_memptr_validity(
 ) {
     uintptr_t p = (uintptr_t)ptr;
     uintptr_t beg = (uintptr_t)hnd->pool_beg;
-    uintptr_t end = (uintptr_t)hnd->pool_end;
+    uintptr_t offset = p - beg;
 
     AM_ASSERT(p >= beg);
-    AM_ASSERT(p < end);
-    AM_ASSERT(((p - beg) % (uintptr_t)hnd->block_size) == 0);
+    AM_ASSERT(offset < (uintptr_t)hnd->pool_size);
+    AM_ASSERT((offset % (uintptr_t)hnd->block_size) == 0);
 }
 
 void* am_onesize_allocate_x(struct am_onesize* hnd, int margin) {
@@ -189,10 +189,13 @@ void am_onesize_init(struct am_onesize* hnd, const struct am_onesize_cfg* cfg) {
         AM_MAX(cfg->block_size, (int)sizeof(struct am_slist_item));
     hnd->block_size = AM_ALIGN_SIZE(hnd->block_size, alignment);
 
+    AM_ASSERT(hnd->block_size > 0);
     AM_ASSERT(cfg->pool.size >= hnd->block_size);
-    hnd->ntotal = cfg->pool.size / hnd->block_size;
+    int ntotal = cfg->pool.size / hnd->block_size;
+    AM_ASSERT(ntotal <= UINT16_MAX);
+    hnd->ntotal = (uint16_t)ntotal;
     hnd->nfree = hnd->nfree_min = hnd->ntotal;
     hnd->pool_beg = cfg->pool.ptr;
-    hnd->pool_end = (char*)cfg->pool.ptr + (hnd->ntotal * hnd->block_size);
+    hnd->pool_size = ntotal * hnd->block_size;
     hnd->nbump = 0;
 }
