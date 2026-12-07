@@ -87,6 +87,31 @@ static void test_free_list(void) {
     AM_ASSERT(am_onesize_allocate(&ma) == a);
 }
 
+/* Reinitialization must discard old free-list and bump state. */
+static void test_reinit(void) {
+    struct am_onesize ma;
+    struct am_slist_item pool[3];
+    const struct am_onesize_cfg cfg = {
+        .pool = {.ptr = pool, .size = sizeof(pool)},
+        .block_size = sizeof(pool[0]),
+        .alignment = 0
+    };
+    am_onesize_init(&ma, &cfg);
+    const void* a = am_onesize_allocate(&ma);
+    AM_ASSERT(am_onesize_allocate(&ma) == &pool[1]);
+    am_onesize_free(&ma, a);
+    AM_ASSERT(am_onesize_get_nfree_min(&ma) == 1);
+
+    am_onesize_init(&ma, &cfg);
+    AM_ASSERT(am_onesize_get_nblocks(&ma) == AM_COUNTOF(pool));
+    AM_ASSERT(am_onesize_get_nfree(&ma) == AM_COUNTOF(pool));
+    AM_ASSERT(am_onesize_get_nfree_min(&ma) == AM_COUNTOF(pool));
+    for (int i = 0; i < AM_COUNTOF(pool); ++i) {
+        AM_ASSERT(am_onesize_allocate(&ma) == &pool[i]);
+    }
+    AM_ASSERT(am_onesize_allocate_x(&ma, 0) == NULL);
+}
+
 /* Exercise bump allocation, exhaustion and recycling at UINT16_MAX blocks. */
 static void test_max_capacity(void) {
     static struct am_slist_item pool[UINT16_MAX];
@@ -122,6 +147,7 @@ static void test_max_capacity(void) {
 
 int main(void) {
     test_free_list();
+    test_reinit();
     test_max_capacity();
     struct am_onesize ma;
     struct test {

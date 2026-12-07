@@ -89,8 +89,8 @@ static void am_event_async_update_subscription(
     int si = event_id - AM_EVT_USER;
     AM_ASSERT(si < hub->subscription_count);
 
-    int li = handler_id / 8;
-    uint8_t mask = (uint8_t)(1U << (unsigned)(handler_id % 8));
+    unsigned li = (unsigned)handler_id / 8U;
+    uint8_t mask = (uint8_t)(1U << ((unsigned)handler_id % 8U));
 
     am_event_crit_enter();
 

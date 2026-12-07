@@ -97,8 +97,8 @@ static void am_event_sync_update_subscription(
     int si = event_id - AM_EVT_USER;
     AM_ASSERT(si < hub->subscription_count);
 
-    int li = handler_id / 8;
-    uint8_t mask = (uint8_t)(1U << (unsigned)(handler_id % 8));
+    unsigned li = (unsigned)handler_id / 8U;
+    uint8_t mask = (uint8_t)(1U << ((unsigned)handler_id % 8U));
     if (subscribe) {
         hub->subscriptions[si].list[li] |= mask;
     } else {
@@ -128,8 +128,8 @@ void am_event_sync_unsubscribe_all(
     AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
     AM_ASSERT(hub->handlers[handler_id].fn);
 
-    int li = handler_id / 8;
-    unsigned clear_mask = ~(1U << (unsigned)(handler_id % 8));
+    unsigned li = (unsigned)handler_id / 8U;
+    unsigned clear_mask = ~(1U << ((unsigned)handler_id % 8U));
 
     for (int i = 0; i < hub->subscription_count; ++i) {
         hub->subscriptions[i].list[li] &= (uint8_t)clear_mask;

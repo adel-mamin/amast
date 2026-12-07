@@ -44,7 +44,7 @@ void am_event_queue_init(
     AM_ASSERT(queue);
     AM_ASSERT(events);
     AM_ASSERT(nevents > 0);
-    AM_ASSERT(nevents <= UINT16_MAX);
+    AM_ASSERT((unsigned)nevents <= UINT16_MAX);
 
     memset(queue, 0, sizeof(*queue));
 
@@ -215,10 +215,12 @@ enum am_rc am_event_queue_try_push_unsafe(
             (uint16_t)(queue->rd ? (queue->rd - 1) : (queue->capacity - 1));
         queue->events[queue->rd] = event;
     } else {
-        queue->events[queue->wr] = event;
-        if (++queue->wr == queue->capacity) {
-            queue->wr = 0;
+        /* Derive the write index from the read index and occupancy. */
+        int wr = queue->rd + (queue->capacity - queue->nfree);
+        if (wr >= queue->capacity) {
+            wr -= queue->capacity;
         }
+        queue->events[wr] = event;
     }
 
     bool was_empty = queue->capacity == queue->nfree;

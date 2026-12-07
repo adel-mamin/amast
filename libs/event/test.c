@@ -76,6 +76,9 @@ static void test_allocate(
 ) {
     const struct am_event* e = am_event_allocate(alloc, AM_EVT_USER, size);
     AM_ASSERT(e->pool_index_plus_one == pool_index_plus_one);
+    AM_ASSERT(e->id == AM_EVT_USER);
+    AM_ASSERT(e->id_lsw == ((unsigned)AM_EVT_USER & AM_EVENT_ID_LSW_MASK));
+    AM_ASSERT(e->ref_counter == 0);
     am_event_free(alloc, e);
 }
 
@@ -964,7 +967,75 @@ static void test_event_sync_publish_handler_unregisters_and_reuses_later_id(
     AM_ASSERT(ctx.replacement_called == 0);
 }
 
-/* Exercise both ring indices at the maximum supported capacity. */
+/* Compare mixed FIFO/LIFO operations against a linear reference queue. */
+static void test_event_queue_mixed(void) {
+    enum { CAPACITY_MAX = 65, NUM_OPERATIONS = 2000 };
+    static const struct am_event a = {.id = AM_EVT_USER};
+    static const struct am_event b = {.id = AM_EVT_USER + 1};
+    const struct am_event* storage[CAPACITY_MAX];
+    const struct am_event* model[CAPACITY_MAX];
+    uint32_t state = 42;
+
+    for (int capacity = 1; capacity <= CAPACITY_MAX; ++capacity) {
+        struct am_event_queue q;
+        int count = 0;
+        int nfree_min = capacity;
+        am_event_queue_init(&q, storage, capacity);
+
+        for (int i = 0; i < NUM_OPERATIONS; ++i) {
+            /* Deterministic pseudo-random sequence, independent of libc. */
+            state = (state * 1664525U) + 1013904223U;
+            uint32_t r = state >> 8U;
+            unsigned op = r % 3U;
+            const struct am_event* e = (r & 4U) ? &a : &b;
+
+            if (count == 0 || (count < capacity && op != 2U)) {
+                enum am_rc rc = AM_RC_ERR;
+                if (op == 0) {
+                    rc = am_event_queue_push_front(&q, e);
+                    memmove(
+                        (void*)(model + 1),
+                        (const void*)model,
+                        (size_t)count * sizeof(*model)
+                    );
+                    model[0] = e;
+                } else {
+                    rc = am_event_queue_push_back(&q, e);
+                    model[count] = e;
+                }
+                AM_ASSERT(rc == (count ? AM_RC_OK : AM_RC_QUEUE_WAS_EMPTY));
+                ++count;
+                nfree_min = AM_MIN(nfree_min, capacity - count);
+            } else {
+                enum am_rc rc = am_event_queue_pop_front_with_cb(
+                    &q, NULL, test_event_pop_handle, AM_CAST(void*, model[0])
+                );
+                AM_ASSERT(rc == AM_RC_OK);
+                --count;
+                memmove(
+                    (void*)model,
+                    (const void*)(model + 1),
+                    (size_t)count * sizeof(*model)
+                );
+            }
+
+            am_event_crit_enter();
+            AM_ASSERT(am_event_queue_get_nbusy_unsafe(&q) == count);
+            for (int j = 0; j < count; ++j) {
+                AM_ASSERT(am_event_queue_peek_unsafe(&q, j) == model[j]);
+            }
+            AM_ASSERT(am_event_queue_peek_unsafe(&q, count) == NULL);
+            am_event_crit_exit();
+            AM_ASSERT(am_event_queue_get_nfree_min(&q) == nfree_min);
+        }
+        am_event_crit_enter();
+        AM_ASSERT(am_event_queue_flush_unsafe(&q, NULL) == count);
+        am_event_crit_exit();
+        am_event_queue_deinit(&q);
+    }
+}
+
+/* Exercise ring wraparound at the maximum supported capacity. */
 static void test_event_queue_max_capacity(void) {
     static const struct am_event* storage[UINT16_MAX];
     static const struct am_event a = {.id = AM_EVT_USER};
@@ -996,7 +1067,14 @@ static void test_event_queue_max_capacity(void) {
     am_event_queue_push_front(&q, &a);
     AM_ASSERT(am_event_queue_peek_unsafe(&q, 0) == &a);
     AM_ASSERT(am_event_queue_peek_unsafe(&q, 1) == &b);
-    AM_ASSERT(am_event_queue_flush_unsafe(&q, NULL) == 2);
+    /* The derived write index before wrapping can exceed UINT16_MAX. */
+    am_event_queue_push_back(&q, &b);
+    am_event_queue_push_back(&q, &a);
+    am_event_queue_push_back(&q, &b);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, 2) == &b);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, 3) == &a);
+    AM_ASSERT(am_event_queue_peek_unsafe(&q, 4) == &b);
+    AM_ASSERT(am_event_queue_flush_unsafe(&q, NULL) == 5);
     am_event_queue_deinit(&q);
 }
 
@@ -1084,6 +1162,7 @@ int main(void) {
     test_am_event_queue(/*capacity=*/2, /*rdwr_num=*/1);
     test_am_event_queue(/*capacity=*/3, /*rdwr_num=*/3);
 
+    test_event_queue_mixed();
     test_event_queue_max_capacity();
     test_event_queue_allocator();
     test_event_async_publish_two_succeed_two_fail();

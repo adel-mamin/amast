@@ -95,11 +95,11 @@ struct am_event* am_event_allocate_x(
         return NULL;
     }
 
-    memset(event, 0, sizeof(*event));
-    event->id = event_id;
-    event->id_lsw = event_id & AM_EVENT_ID_LSW_MASK;
-    event->pool_index_plus_one =
-        (unsigned)(left + 1) & AM_EVENT_POOL_INDEX_MASK;
+    *event = (struct am_event){
+        .id = event_id,
+        .pool_index_plus_one = (unsigned)(left + 1) & AM_EVENT_POOL_INDEX_MASK,
+        .id_lsw = event_id & AM_EVENT_ID_LSW_MASK
+    };
 
     return event;
 }

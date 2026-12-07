@@ -29,7 +29,7 @@
  */
 
 #include <stdint.h>
-#include <string.h>
+#include <stddef.h>
 
 #include "common/macros.h"
 #include "common/alignment.h"
@@ -46,7 +46,8 @@ static void am_assert_memptr_validity(
 
     AM_ASSERT(p >= beg);
     AM_ASSERT(offset < (uintptr_t)hnd->pool_size);
-    AM_ASSERT((offset % (uintptr_t)hnd->block_size) == 0);
+    /* The pool bounds check guarantees that offset fits in unsigned int. */
+    AM_ASSERT(((unsigned)offset % (unsigned)hnd->block_size) == 0);
 }
 
 void* am_onesize_allocate_x(struct am_onesize* hnd, int margin) {
@@ -176,14 +177,13 @@ void am_onesize_init(struct am_onesize* hnd, const struct am_onesize_cfg* cfg) {
     AM_ASSERT(cfg->pool.ptr);
     AM_ASSERT(cfg->pool.size > 0);
     AM_ASSERT(cfg->block_size > 0);
-    AM_ASSERT(cfg->pool.size >= cfg->block_size);
     AM_ASSERT(cfg->alignment >= 0);
     AM_ASSERT(AM_IS_POW2((unsigned)cfg->alignment));
 
     int alignment = AM_MAX(cfg->alignment, AM_ALIGNOF(am_slist_item_t));
-    AM_ASSERT(AM_ALIGNOF_PTR(cfg->pool.ptr) >= alignment);
+    AM_ASSERT(((uintptr_t)cfg->pool.ptr & (uintptr_t)(alignment - 1)) == 0);
 
-    memset(hnd, 0, sizeof(*hnd));
+    hnd->fl = NULL;
 
     hnd->block_size =
         AM_MAX(cfg->block_size, (int)sizeof(struct am_slist_item));
@@ -192,7 +192,7 @@ void am_onesize_init(struct am_onesize* hnd, const struct am_onesize_cfg* cfg) {
     AM_ASSERT(hnd->block_size > 0);
     AM_ASSERT(cfg->pool.size >= hnd->block_size);
     int ntotal = cfg->pool.size / hnd->block_size;
-    AM_ASSERT(ntotal <= UINT16_MAX);
+    AM_ASSERT((unsigned)ntotal <= UINT16_MAX);
     hnd->ntotal = (uint16_t)ntotal;
     hnd->nfree = hnd->nfree_min = hnd->ntotal;
     hnd->pool_beg = cfg->pool.ptr;

@@ -47,7 +47,6 @@
  */
 struct am_event_queue {
     uint16_t rd;        /**< read index */
-    uint16_t wr;        /**< write index */
     uint16_t nfree;     /**< number of free slots */
     uint16_t nfree_min; /**< minimum number of free slots observed so far */
     uint16_t capacity;  /**< queue capacity [number of items of isize] */
