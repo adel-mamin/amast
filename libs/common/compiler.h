@@ -86,6 +86,8 @@
 #define AM_UNLIKELY(x) __builtin_expect(!!(x), 0)
 /** no return compiler instruction */
 #define AM_NORETURN __attribute__((noreturn))
+/** prevent function inlining */
+#define AM_NOINLINE __attribute__((noinline))
 /** alignment compiler instruction */
 #define AM_ALIGNED(x) __attribute__((aligned(x)))
 /** count leading zeros in unsigned long */

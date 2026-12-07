@@ -25,6 +25,7 @@
  */
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "common/macros.h"
 #include "common/types.h"
@@ -81,8 +82,67 @@ static void test_am_hsm_top_as_nca(void) {
     AM_ASSERT(am_hsm_is_in(hsm, am_hsm_state_make(nca_s2)));
 }
 
+/* Exercise every slot of the private path with distinct instance IDs. */
+#if AM_HSM_HIERARCHY_DEPTH_MAX > 1
+static int m_entered;
+
+static enum am_rc deep_state(struct am_hsm* hsm, const struct am_event* event) {
+    int instance = am_hsm_get_instance(hsm);
+    switch (event->id) {
+    case AM_EVT_ENTRY:
+        AM_ASSERT(instance == m_entered);
+        ++m_entered;
+        return AM_RC_HANDLED;
+    case AM_EVT_EXIT:
+        --m_entered;
+        AM_ASSERT(instance == m_entered);
+        break;
+    case AM_EVT_INIT:
+        return AM_RC_HANDLED;
+    case HSM_EVT_A:
+        AM_ASSERT(instance > 0);
+        return am_hsm_tran_i(hsm, deep_state, (uint8_t)(instance - 1));
+    default:
+        break;
+    }
+    if (instance > 0) {
+        return am_hsm_super_i(hsm, deep_state, (uint8_t)(instance - 1));
+    }
+    return am_hsm_super(hsm, am_hsm_top);
+}
+
+static enum am_rc deep_init(struct am_hsm* hsm, const struct am_event* event) {
+    (void)event;
+    return am_hsm_tran_i(hsm, deep_state, AM_HSM_HIERARCHY_DEPTH_MAX - 1);
+}
+
+static void test_deep_path(void) {
+    struct am_hsm hsm = {0};
+    m_entered = 0;
+    am_hsm_init(&hsm, deep_init);
+    am_hsm_start(&hsm, /*init_event=*/NULL);
+    AM_ASSERT(AM_HSM_HIERARCHY_DEPTH_MAX == m_entered);
+    AM_ASSERT(am_hsm_state_is_eq(
+        &hsm, am_hsm_state_make_i(deep_state, AM_HSM_HIERARCHY_DEPTH_MAX - 1)
+    ));
+
+    /* Transition to the immediate ancestor before deinitialization. */
+    static const struct am_event event = {.id = HSM_EVT_A};
+    am_hsm_dispatch(&hsm, &event);
+    AM_ASSERT((AM_HSM_HIERARCHY_DEPTH_MAX - 1) == m_entered);
+    AM_ASSERT(am_hsm_state_is_eq(
+        &hsm, am_hsm_state_make_i(deep_state, AM_HSM_HIERARCHY_DEPTH_MAX - 2)
+    ));
+    am_hsm_deinit(&hsm);
+    AM_ASSERT(0 == m_entered);
+}
+#endif
+
 int main(void) {
     test_am_hsm_top_as_nca();
+#if AM_HSM_HIERARCHY_DEPTH_MAX > 1
+    test_deep_path();
+#endif
 
     return 0;
 }

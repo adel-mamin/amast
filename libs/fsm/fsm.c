@@ -37,6 +37,9 @@
 #include "common/types.h"
 #include "fsm/fsm.h"
 
+static const struct am_event fsm_entry_event_ = {.id = AM_EVT_ENTRY};
+static const struct am_event fsm_exit_event_ = {.id = AM_EVT_EXIT};
+
 am_fsm_state_fn am_fsm_get_state(const struct am_fsm* fsm) {
     AM_ASSERT(fsm);
     return fsm->state;
@@ -50,8 +53,7 @@ am_fsm_state_fn am_fsm_get_state(const struct am_fsm* fsm) {
  */
 static void fsm_enter(struct am_fsm* fsm, const am_fsm_state_fn state) {
     fsm->state = state;
-    struct am_event entry = {.id = AM_EVT_ENTRY};
-    enum am_rc rc = fsm->state(fsm, &entry);
+    enum am_rc rc = fsm->state(fsm, &fsm_entry_event_);
     AM_ASSERT(AM_RC_HANDLED == rc);
 }
 
@@ -61,8 +63,7 @@ static void fsm_enter(struct am_fsm* fsm, const am_fsm_state_fn state) {
  * @param fsm  FSM handler
  */
 static void fsm_exit(struct am_fsm* fsm) {
-    struct am_event exit = {.id = AM_EVT_EXIT};
-    enum am_rc rc = fsm->state(fsm, &exit);
+    enum am_rc rc = fsm->state(fsm, &fsm_exit_event_);
     AM_ASSERT(AM_RC_HANDLED == rc);
 }
 

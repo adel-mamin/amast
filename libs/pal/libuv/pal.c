@@ -57,28 +57,28 @@ enum am_task_state {
     AM_TASK_STATE_JOINING
 };
 
+AM_ASSERT_STATIC((AM_TASK_FLAG_DETACH | AM_TASK_FLAG_WAIT_INIT) <= UINT8_MAX);
+
 /** PAL task descriptor */
 struct am_task {
     /** libuv thread handle */
     uv_thread_t thread;
     /** condition variable for signaling */
     uv_cond_t cond;
-    /** task lifecycle state protected by am_tasks_mutex_ */
-    enum am_task_state state;
-    /** pending notification protected by am_tasks_mutex_ */
-    bool notified;
-    /** priority hint */
-    int prio;
     /** init function */
     void (*init_fn)(void* arg);
     /** entry function */
     void (*entry_fn)(void* arg);
     /** entry function argument */
     void* arg;
-    /** flags */
-    unsigned flags;
-    /** task name */
-    const char* name;
+    /** task lifecycle state protected by am_tasks_mutex_ */
+    enum am_task_state state;
+    /** pending notification protected by am_tasks_mutex_ */
+    bool notified;
+    /** priority hint */
+    uint8_t prio;
+    /** Supported task flags. */
+    uint8_t flags;
 };
 
 static struct am_task task_main_ = {0};
@@ -338,10 +338,10 @@ int am_task_start(struct am_task_cfg* cfg) {
     task->init_fn = cfg->init_fn;
     task->entry_fn = cfg->entry_fn;
     task->arg = cfg->arg;
-    task->flags = cfg->flags;
-    task->name = cfg->name;
+    task->flags =
+        (uint8_t)(cfg->flags & (AM_TASK_FLAG_DETACH | AM_TASK_FLAG_WAIT_INIT));
 
-    task->prio = cfg->prio;
+    task->prio = (uint8_t)cfg->prio;
     am_cond_init(&task->cond);
 
     int rc = uv_thread_create(&task->thread, task_entry_wrapper, task);

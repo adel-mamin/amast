@@ -69,26 +69,26 @@ enum am_task_state {
     AM_TASK_STATE_JOINING
 };
 
+AM_ASSERT_STATIC((AM_TASK_FLAG_DETACH | AM_TASK_FLAG_WAIT_INIT) <= UINT8_MAX);
+
 /** PAL task descriptor */
 struct am_task {
     /** pthread data */
     pthread_t thread;
     /** condition variable for signaling */
     pthread_cond_t cond;
-    /** task lifecycle state protected by am_tasks_mutex_ */
-    enum am_task_state state;
-    /** pending notification protected by am_tasks_mutex_ */
-    bool notified;
     /** init function */
     void (*init_fn)(void* arg);
     /** entry function */
     void (*entry_fn)(void* arg);
     /** entry function argument */
     void* arg;
-    /** flags */
-    unsigned flags;
-    /** task name */
-    const char* name;
+    /** task lifecycle state protected by am_tasks_mutex_ */
+    enum am_task_state state;
+    /** pending notification protected by am_tasks_mutex_ */
+    bool notified;
+    /** Supported task flags. */
+    uint8_t flags;
 };
 
 static struct am_task task_main_ = {0};
@@ -328,8 +328,8 @@ int am_task_start(struct am_task_cfg* cfg) {
     task->init_fn = cfg->init_fn;
     task->entry_fn = cfg->entry_fn;
     task->arg = cfg->arg;
-    task->flags = cfg->flags;
-    task->name = cfg->name;
+    task->flags =
+        (uint8_t)(cfg->flags & (AM_TASK_FLAG_DETACH | AM_TASK_FLAG_WAIT_INIT));
 
     int ret = pthread_cond_init(&task->cond, /*attr=*/NULL);
     AM_ASSERT(0 == ret);
@@ -368,8 +368,8 @@ int am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(0 == ret);
     ret = pthread_attr_destroy(&attr);
     AM_ASSERT(0 == ret);
-    if (task->name) {
-        pthread_setname_np(task->thread, task->name);
+    if (cfg->name) {
+        pthread_setname_np(task->thread, cfg->name);
     }
 
     am_tasks_unlock();

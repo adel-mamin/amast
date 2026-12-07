@@ -519,8 +519,8 @@ ao_cooperative | 2.93 | 0.83
 ao_preemptive | 2.71 | 0.74
 dlist | 0.99 | 0.01
 event | 6.06 | 0.08
-fsm | 0.64 | 0.01
-hsm | 2.34 | 0.01
+fsm | 0.62 | 0.01
+hsm | 2.28 | 0.02
 onesize | 0.95 | 0.01
 ringbuf | 1.06 | 0.01
 slist | 0.92 | 0.01

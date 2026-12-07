@@ -29,6 +29,8 @@
  * Bit API unit tests.
  */
 
+#include <stdint.h>
+
 #include "common/macros.h"
 #include "bit/bit.h"
 
@@ -66,7 +68,20 @@ static void test_bit_u64(void) {
     AM_ASSERT(am_bit_u64_is_empty(&u64));
 }
 
+static void test_bit_u8(void) {
+    for (unsigned i = 0; i <= UINT8_MAX; ++i) {
+        unsigned n = i;
+        int msb = 0;
+        while (n > 1U) {
+            n >>= 1U;
+            ++msb;
+        }
+        AM_ASSERT(am_bit_u8_msb((uint8_t)i) == msb);
+    }
+}
+
 int main(void) {
+    test_bit_u8();
     test_bit_u64();
 
     return 0;
