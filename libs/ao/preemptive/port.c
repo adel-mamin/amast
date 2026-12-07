@@ -38,7 +38,7 @@
 #include "ao/ao.h"
 #include "state.h"
 
-void am_ao_global_init_(void) {}
+void am_ao_global_init_(const struct am_ao_global_cfg* cfg) { (void)cfg; }
 
 static bool am_ao_handle(void* ctx, const struct am_event* event) {
     AM_ASSERT(ctx);
@@ -87,14 +87,16 @@ static void am_ao_stop_(struct am_ao* ao) {
         ao->user_deinit_handler(ao->ctx);
     }
 
-    am_event_async_unregister(&me->async_hub, ao->index);
-
     am_event_crit_enter();
+
+    AM_ASSERT(ao->index < AM_AO_NUM_MAX);
+    AM_ASSERT(me->async_hub.handlers[ao->index].ctx == ao);
+    am_event_async_unregister_unsafe(&me->async_hub, ao->index);
 
     am_event_queue_flush_unsafe(&ao->event_queue);
     am_event_queue_deinit(&ao->event_queue);
 
-    am_ao_unregister_unsafe(ao);
+    ao->index = UINT8_MAX;
 
     AM_ATOMIC_STORE_N(&ao->init_called, false);
     AM_ATOMIC_STORE_N(&ao->running, false);
@@ -211,8 +213,8 @@ int am_ao_get_own_prio(void) {
 
     am_event_crit_enter();
 
-    for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
-        struct am_ao* ao = me->aos[i];
+    for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
+        struct am_ao* ao = me->async_hub.handlers[i].ctx;
         if (ao && AM_ATOMIC_LOAD_N(&ao->task_id) == task_id) {
             prio = ao->prio;
             break;

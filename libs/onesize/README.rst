@@ -50,8 +50,8 @@ Design Considerations
 
 1. **Memory Allocation**:
 
-   - The allocator (``am_onesize``) maintains a singly-linked free list to store
-     unused memory blocks.
+   - The allocator (``am_onesize``) maintains a NULL-terminated singly-linked
+     free list of recycled blocks using a single head pointer.
    - Blocks are allocated from the front of the free list, ensuring fast
      retrieval.
 

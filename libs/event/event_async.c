@@ -168,11 +168,13 @@ void am_event_async_register_with_id(
     am_event_crit_exit();
 }
 
-void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id) {
+void am_event_async_unregister_unsafe(
+    struct am_event_async_hub* hub, int handler_id
+) {
     AM_ASSERT(handler_id >= 0);
     AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
 
-    am_event_crit_enter();
+    AM_ASSERT(hub->handlers[handler_id].fn);
 
     int h = handler_id / 8;
     unsigned clear_mask = ~(1U << (unsigned)(handler_id % 8));
@@ -181,7 +183,6 @@ void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id) {
         hub->subscriptions[i].list[h] &= (uint8_t)clear_mask;
     }
 
-    AM_ASSERT(hub->handlers[handler_id].fn);
     int pos = 0;
     while (pos < hub->handler_count && hub->ordered_ids[pos] != handler_id) {
         ++pos;
@@ -193,7 +194,11 @@ void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id) {
     }
     hub->handlers[handler_id].fn = NULL;
     hub->handlers[handler_id].ctx = NULL;
+}
 
+void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id) {
+    am_event_crit_enter();
+    am_event_async_unregister_unsafe(hub, handler_id);
     am_event_crit_exit();
 }
 

@@ -73,8 +73,8 @@ typedef void (*am_event_sync_observer_fn)(
 struct am_event_sync_hub {
     /** User defined pub/sub list. */
     struct am_event_subscription* subscriptions;
-    /** User defined pub/sub list length. */
-    int subscription_count;
+    /** event hub observer */
+    am_event_sync_observer_fn observer_cb;
 
     /** Synchronous event handlers */
     struct am_event_sync_handler {
@@ -86,14 +86,14 @@ struct am_event_sync_hub {
         void* ctx;
     } handlers[AM_EVT_HANDLERS_NUM_MAX]; /**< event handlers */
 
-    /** Handlers generation. */
-    uint8_t handlers_generation[AM_EVT_HANDLERS_NUM_MAX];
+    /** User defined pub/sub list length. */
+    int subscription_count;
 
     /** recursion counter */
     int recursion_count;
 
-    /** event hub observer */
-    am_event_sync_observer_fn observer_cb;
+    /** Handlers generation. */
+    uint8_t handlers_generation[AM_EVT_HANDLERS_NUM_MAX];
 };
 
 /** Synchronous event hub configuration */

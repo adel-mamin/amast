@@ -73,8 +73,7 @@ AM_ASSERT_STATIC(AM_EVT_HANDLERS_NUM_MAX <= UINT8_MAX);
 struct am_event_async_hub {
     /** User defined pubsub list. */
     struct am_event_subscription* subscriptions;
-    /** User defined pubsub list length. */
-    int subscription_count;
+    struct am_event_alloc* alloc; /**< event allocator */
 
     /** Asynchronous event handlers. */
     struct am_event_async_handler {
@@ -83,6 +82,9 @@ struct am_event_async_hub {
         /** Event handler context */
         void* ctx;
     } handlers[AM_EVT_HANDLERS_NUM_MAX]; /**< event handlers */
+
+    /** User defined pubsub list length. */
+    int subscription_count;
 
     /** Publication priority of each registered handler. */
     uint8_t handler_priorities[AM_EVT_HANDLERS_NUM_MAX];
@@ -95,8 +97,6 @@ struct am_event_async_hub {
 
     /** Handler generations. */
     uint8_t handler_generations[AM_EVT_HANDLERS_NUM_MAX];
-
-    struct am_event_alloc* alloc; /**< event allocator */
 };
 
 /** Asynchronous event hub configuration */
@@ -253,6 +253,19 @@ void am_event_async_register_with_id(
  *                    and results in an assertion failure.
  */
 void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id);
+
+/**
+ * Unregister event handler by ID.
+ *
+ * Same as am_event_async_unregister(), but does not enter or exit
+ * the critical section. The caller must hold the event critical section.
+ *
+ * @param hub         asynchronous event hub
+ * @param handler_id  ID of registered event handler
+ */
+void am_event_async_unregister_unsafe(
+    struct am_event_async_hub* hub, int handler_id
+);
 
 /**
  * Post event to a specific event handler.

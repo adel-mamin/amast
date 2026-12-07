@@ -50,7 +50,7 @@ libraries += libevent
 if unit_test
     e = executable(
         'event',
-        ['test.c', slist_src],
+        ['test.c'],
         c_args: ['-DAM_EVENT_POOLS_NUM_MAX=31'],
         dependencies : [
             libonesize_dep,
@@ -64,7 +64,7 @@ if unit_test
 
     e = executable(
         'event_small_hub',
-        ['test.c', slist_src],
+        ['test.c'],
         c_args: ['-DAM_EVENT_POOLS_NUM_MAX=31', '-DAM_EVT_HANDLERS_NUM_MAX=2'],
         dependencies: [libonesize_dep, libevent_dep, libassert_dep, libbit_dep],
         include_directories: inc

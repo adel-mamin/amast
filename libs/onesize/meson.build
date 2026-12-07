@@ -35,7 +35,6 @@ libonesize = library(
 
 libonesize_dep = declare_dependency(
     sources: onesize_src,
-    dependencies: [libslist_dep],
     include_directories : [inc]
 )
 
@@ -44,7 +43,7 @@ libraries += libonesize
 if unit_test
     e = executable(
         'onesize',
-        ['onesize.c', 'test.c', slist_src],
+        ['onesize.c', 'test.c'],
         include_directories: inc,
         dependencies: [libassert_dep],
     )

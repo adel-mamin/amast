@@ -34,6 +34,7 @@
 #define AM_EVENT_QUEUE_H_INCLUDED
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #include "common/types.h"
 #include "event_common.h"
@@ -53,15 +54,6 @@ struct am_event_queue {
 /** Event queue handling policy. */
 struct am_event_queue_policy {
     /**
-     * Event should be served in LIFO mode, if set to true.
-     * Otherwise FIFO mode is to be used.
-     */
-    unsigned lifo : 1;
-    /**
-     * struct am_event_queue_policy::exclude_id is set
-     */
-    unsigned exclude : 1;
-    /**
      * The number of the free slots, which must remain
      * in event queue after placing the event.
      */
@@ -70,9 +62,18 @@ struct am_event_queue_policy {
      * Event should not be placed to the event queue of
      * the event handler with this ID.
      * Can be set to AM_EVENT_PUBLISHER_ID_NONE
-     * if not relevant.
+     * if not relevant. Must be representable as int16_t.
      */
-    int exclude_id;
+    int16_t exclude_id;
+    /**
+     * Event should be served in LIFO mode, if set to true.
+     * Otherwise FIFO mode is to be used.
+     */
+    bool lifo;
+    /**
+     * struct am_event_queue_policy::exclude_id is set
+     */
+    bool exclude;
 };
 
 /** Default event queue policy */

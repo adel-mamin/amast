@@ -181,11 +181,9 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
     struct am_ao_state* me = &am_ao_state_;
     memset(me, 0, sizeof(*me));
 
-    am_ao_global_init_();
+    am_ao_global_init_(cfg);
 
     AM_ATOMIC_STORE_N(&me->init_complete, false);
-
-    me->on_idle = cfg->on_idle;
 
     am_event_register_crit(cfg->crit_enter, cfg->crit_exit);
 
@@ -199,8 +197,8 @@ void am_ao_register_unsafe(struct am_ao* ao) {
     AM_ASSERT(UINT8_MAX == ao->index);
 
     int index = -1;
-    for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
-        const struct am_ao* other = me->aos[i];
+    for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
+        const struct am_ao* other = me->async_hub.handlers[i].ctx;
         if (other) {
             AM_ASSERT(other != ao);
         } else if (index < 0) {
@@ -209,16 +207,8 @@ void am_ao_register_unsafe(struct am_ao* ao) {
     }
     AM_ASSERT(index >= 0);
     ao->index = (uint8_t)index;
-    me->aos[index] = ao;
-}
-
-void am_ao_unregister_unsafe(struct am_ao* ao) {
-    struct am_ao_state* me = &am_ao_state_;
-    AM_ASSERT(ao);
-    AM_ASSERT(ao->index < AM_COUNTOF(me->aos));
-    AM_ASSERT(me->aos[ao->index] == ao);
-    me->aos[ao->index] = NULL;
-    ao->index = UINT8_MAX;
+    AM_ASSERT(!me->async_hub.handlers[index].fn);
+    me->async_hub.handlers[index].ctx = ao;
 }
 
 void am_ao_global_deinit(void) { AM_ASSERT(0 == am_ao_get_count()); }
@@ -236,8 +226,8 @@ void am_ao_crash_dump_event_queues_unsafe(int num, log_fn log) {
     }
 
     struct am_ao_state* me = &am_ao_state_;
-    for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
-        struct am_ao* ao = me->aos[i];
+    for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
+        struct am_ao* ao = me->async_hub.handlers[i].ctx;
         if (!ao) {
             continue;
         }
@@ -269,8 +259,8 @@ void am_ao_log_last_events(void (*log)(const char* name, uint16_t event)) {
     AM_ASSERT(log);
 
     struct am_ao_state* me = &am_ao_state_;
-    for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
-        struct am_ao* ao = me->aos[i];
+    for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
+        struct am_ao* ao = me->async_hub.handlers[i].ctx;
         if (!ao) {
             continue;
         }

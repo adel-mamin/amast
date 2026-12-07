@@ -31,9 +31,61 @@
 
 #include "common/macros.h"
 #include "common/alignment.h"
+#include "slist/slist.h"
 #include "onesize/onesize.h"
 
+struct allocation_log {
+    const void* blocks[3];
+    int count;
+};
+
+static void record_allocation(void* ctx, int index, const char* buf, int size) {
+    struct allocation_log* log = ctx;
+    AM_ASSERT(size > 0);
+    AM_ASSERT(index == log->count);
+    AM_ASSERT(index < AM_COUNTOF(log->blocks));
+    log->blocks[log->count++] = buf;
+}
+
+/* Mix recycled and untouched blocks and verify allocated-block inspection. */
+static void test_free_list(void) {
+    struct am_onesize ma;
+    struct am_slist_item pool[4];
+    am_onesize_init(
+        &ma,
+        &(struct am_onesize_cfg){
+            .pool = {.ptr = pool, .size = sizeof(pool)},
+            .block_size = sizeof(pool[0]),
+            .alignment = AM_ALIGNOF(am_slist_item_t)
+        }
+    );
+    const void* a = am_onesize_allocate(&ma);
+    const void* b = am_onesize_allocate(&ma);
+    const void* c = am_onesize_allocate(&ma);
+    am_onesize_free(&ma, a);
+    am_onesize_free(&ma, c);
+
+    struct allocation_log log = {0};
+    am_onesize_iterate_over_allocated_unsafe(&ma, -1, record_allocation, &log);
+    AM_ASSERT(log.count == 1 && log.blocks[0] == b);
+    AM_ASSERT(am_onesize_get_nfree(&ma) == 3);
+
+    /* Recycled blocks are returned in LIFO order, before bump allocation. */
+    AM_ASSERT(am_onesize_allocate(&ma) == c);
+    AM_ASSERT(am_onesize_allocate(&ma) == a);
+    log.count = 0;
+    am_onesize_iterate_over_allocated_unsafe(&ma, 2, record_allocation, &log);
+    AM_ASSERT(log.count == 2 && log.blocks[0] == a && log.blocks[1] == b);
+    am_onesize_free(&ma, b);
+    am_onesize_free_all(&ma);
+    log.count = 0;
+    am_onesize_iterate_over_allocated_unsafe(&ma, -1, record_allocation, &log);
+    AM_ASSERT(log.count == 0);
+    AM_ASSERT(am_onesize_allocate(&ma) == a);
+}
+
 int main(void) {
+    test_free_list();
     struct am_onesize ma;
     struct test {
         int a;

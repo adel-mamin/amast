@@ -38,24 +38,14 @@ extern "C" {
 
 /** Active object library internal state. */
 struct am_ao_state {
-    /** Started AOs in allocated slots, independent of priority. */
-    struct am_ao* aos[AM_AO_NUM_MAX];
-    /** Number of runnings AOs */
-    int aos_count;
-
-    /** User callback on idle state, when no AO is running. */
-    void (*on_idle)(void);
-
     /**
-     * The currently running AO.
-     * Only valid for cooperative AO builds.
-     * Accessed exclusively from the main PAL task.
+     * Asynchronous event hub. The first AM_AO_NUM_MAX handler contexts
+     * also serve as the AO registry, including reserved slots.
      */
-    struct am_ao* running_ao;
-
-    /** Asynchronous events hub */
     struct am_event_async_hub async_hub;
 
+    /** Number of started AOs. */
+    int aos_count;
     /** All active objects have finished their initialization. */
     bool init_complete;
 };
@@ -69,14 +59,6 @@ extern struct am_ao_state am_ao_state_;
  * @param ao  the active object
  */
 void am_ao_register_unsafe(struct am_ao* ao);
-
-/**
- * Release the AO registry slot.
- * Call with the critical section entered, after event handler removal.
- *
- * @param ao  the active object
- */
-void am_ao_unregister_unsafe(struct am_ao* ao);
 
 /**
  * Check whether the caller is the given active object.
@@ -97,8 +79,10 @@ void am_ao_notify_unsafe(const struct am_ao* ao);
  * Internal active object library state initialization.
  * Has different implementation for cooperative and preemptive
  * active object library builds.
+ *
+ * @param cfg  global configuration
  */
-void am_ao_global_init_(void);
+void am_ao_global_init_(const struct am_ao_global_cfg* cfg);
 
 /**
  * AO event enqueue function.

@@ -652,7 +652,12 @@ static void test_async_crit_exit(void) {
     if (async_reuse_hub && async_reuse_order->count == 1) {
         struct am_event_async_hub* hub = async_reuse_hub;
         async_reuse_hub = NULL;
-        am_event_async_unregister(hub, 1);
+        am_event_crit_enter();
+        am_event_async_unregister_unsafe(hub, 1);
+        AM_ASSERT(async_locked);
+        AM_ASSERT(!hub->handlers[1].fn);
+        AM_ASSERT(!hub->handlers[1].ctx);
+        am_event_crit_exit();
         am_event_async_register_with_id(
             hub, test_async_record, async_replacement, 1, AM_PRIO_MAX
         );
@@ -707,6 +712,8 @@ static void test_event_async_priority_reuse(void) {
     AM_ASSERT(async_lock_count == 0);
     am_event_async_unregister(&hub, 0);
     am_event_async_unregister(&hub, 1);
+    AM_ASSERT(!hub.handlers[1].fn);
+    AM_ASSERT(!hub.handlers[1].ctx);
     am_event_register_crit(old_enter, old_exit);
     async_reuse_order = NULL;
     async_replacement = NULL;

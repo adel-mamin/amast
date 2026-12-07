@@ -84,8 +84,11 @@ Design Considerations
    priority range is independent of task and handler capacity. The event hub
    maintains handler IDs in publication order. The cooperative scheduler
    maintains its own priority-to-ID mapping for constant-time dispatch.
-   A cooperative priority and registry slot can be reused after termination
-   completes.
+   The AO registry uses the event hub handler context slots directly. A slot
+   is reserved by its context pointer before event handler registration.
+   On termination, event handler removal, queue cleanup and registry slot
+   release are protected by one critical section. A cooperative priority
+   and registry slot can be reused after termination completes.
 
 2. **Event Queue Management**:
 

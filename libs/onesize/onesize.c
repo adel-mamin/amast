@@ -60,18 +60,20 @@ void* am_onesize_allocate_x(struct am_onesize* hnd, int margin) {
     --hnd->nfree;
     hnd->nfree_min = AM_MIN(hnd->nfree_min, hnd->nfree);
 
-    void* ptr = am_slist_pop_front(&hnd->fl);
-    if (ptr) {
+    struct am_slist_item* item = hnd->fl;
+    void* ptr = item;
+    if (item) {
         /*
          * make sure that onesize freelist bookkeeping state
          * was not corrupted by someone
          */
-        am_assert_memptr_validity(hnd, ptr);
+        am_assert_memptr_validity(hnd, item);
 
-        const struct am_slist_item* next = am_slist_peek_front(&hnd->fl);
+        struct am_slist_item* next = item->next;
         if (next) {
             am_assert_memptr_validity(hnd, next);
         }
+        hnd->fl = next;
     } else {
         AM_ASSERT(hnd->nbump < hnd->ntotal);
         ptr = (char*)hnd->pool_beg + (hnd->block_size * hnd->nbump);
@@ -96,7 +98,7 @@ void am_onesize_free(struct am_onesize* hnd, const void* ptr) {
 
     struct am_slist_item* p = AM_CAST(struct am_slist_item*, ptr);
 
-    const struct am_slist_item* head = am_slist_peek_front(&hnd->fl);
+    const struct am_slist_item* head = hnd->fl;
     if (head) {
         AM_ASSERT(head != ptr); /* double free? */
         am_assert_memptr_validity(hnd, head);
@@ -105,13 +107,14 @@ void am_onesize_free(struct am_onesize* hnd, const void* ptr) {
     AM_ASSERT(hnd->nfree < hnd->ntotal);
     ++hnd->nfree;
 
-    am_slist_push_front(&hnd->fl, p);
+    p->next = hnd->fl;
+    hnd->fl = p;
 }
 
 void am_onesize_free_all(struct am_onesize* hnd) {
     AM_ASSERT(hnd);
 
-    am_slist_init(&hnd->fl);
+    hnd->fl = NULL;
     hnd->nbump = 0;
     hnd->nfree = hnd->ntotal;
 }
@@ -133,7 +136,11 @@ void am_onesize_iterate_over_allocated_unsafe(
         const char* ptr = (char*)hnd->pool_beg + (hnd->block_size * i);
         struct am_slist_item* item = AM_CAST(struct am_slist_item*, ptr);
 
-        if (am_slist_owns(&hnd->fl, item)) {
+        const struct am_slist_item* free_item = hnd->fl;
+        while (free_item && free_item != item) {
+            free_item = free_item->next;
+        }
+        if (free_item) {
             continue;
         }
 
@@ -188,6 +195,4 @@ void am_onesize_init(struct am_onesize* hnd, const struct am_onesize_cfg* cfg) {
     hnd->pool_beg = cfg->pool.ptr;
     hnd->pool_end = (char*)cfg->pool.ptr + (hnd->ntotal * hnd->block_size);
     hnd->nbump = 0;
-
-    am_slist_init(&hnd->fl);
 }
