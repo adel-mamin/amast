@@ -107,7 +107,7 @@ static void hsmq_commit(void) {
     struct am_hsmq* me = &am_hsmq_;
     while (!am_event_queue_is_empty(&me->event_queue)) {
         enum am_rc rc = am_event_queue_pop_front_with_cb(
-            &me->event_queue, hsmq_dispatch, me
+            &me->event_queue, me->alloc, hsmq_dispatch, me
         );
         AM_ASSERT(AM_RC_OK == rc);
     }
@@ -131,7 +131,7 @@ static void hsmq_init(
 
     /* setup HSM event queue */
     static const struct am_event* pool[2];
-    am_event_queue_init(&me->event_queue, pool, AM_COUNTOF(pool), alloc);
+    am_event_queue_init(&me->event_queue, pool, AM_COUNTOF(pool));
 }
 
 static enum am_rc hsmq_s1(struct am_hsm* hsm, const struct am_event* event) {

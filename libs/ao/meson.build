@@ -99,6 +99,26 @@ if pal_backend != 'stubs'
     test('priority_cooperative', e, suite: 'ao')
     test('priority_duplicate_cooperative', e, args: ['--duplicate'], suite: 'ao')
 
+    if pal_backend == 'posix' or pal_backend == 'libuv'
+        e = executable(
+            'capacity_cooperative',
+            [
+                'tests' / 'capacity.c',
+                pal_src,
+                '..' / 'pal' / pal_backend / 'assert.c',
+            ],
+            c_args: [
+                '-DAM_AO_NUM_MAX=4',
+                '-DAM_EVT_HANDLERS_NUM_MAX=4',
+                '-DAM_TASK_NUM_MAX=2',
+                '-DAM_ASSERT_FAILURE_ENABLED=1',
+                pal_backend == 'libuv' ? ['-std=gnu11'] : [],
+            ],
+            dependencies: [libao_cooperative_dep, libpal_ext_dep],
+            include_directories: inc)
+        test('capacity_cooperative', e, suite: 'ao')
+    endif
+
     e = executable(
         'priority_preemptive',
         ['tests' / 'minimal.c'],

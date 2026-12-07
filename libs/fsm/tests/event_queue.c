@@ -92,8 +92,9 @@ static bool fsmq_handle(void* ctx, const struct am_event* event) {
 static void fsmq_commit(void) {
     struct am_fsmq* me = &am_fsmq_;
     while (!am_event_queue_is_empty(&me->event_queue)) {
-        enum am_rc rc =
-            am_event_queue_pop_front_with_cb(&me->event_queue, fsmq_handle, me);
+        enum am_rc rc = am_event_queue_pop_front_with_cb(
+            &me->event_queue, me->alloc, fsmq_handle, me
+        );
         AM_ASSERT(AM_RC_OK == rc);
     }
 }
@@ -116,7 +117,7 @@ static void fsmq_init(
 
     /* setup FSM event queue */
     static const struct am_event* pool[2];
-    am_event_queue_init(&me->event_queue, pool, AM_COUNTOF(pool), alloc);
+    am_event_queue_init(&me->event_queue, pool, AM_COUNTOF(pool));
 }
 
 static enum am_rc fsmq_a(struct am_fsm* fsm, const struct am_event* event) {

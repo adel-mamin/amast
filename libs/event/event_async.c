@@ -120,22 +120,29 @@ void am_event_async_unsubscribe(
     am_event_crit_exit();
 }
 
+/* The caller holds the event critical section and validates handler_id. */
+static void unsubscribe_all_unsafe(
+    struct am_event_async_hub* hub, unsigned handler_id
+) {
+    unsigned li = handler_id / 8U;
+    unsigned clear_mask = ~(1U << (handler_id % 8U));
+
+    for (int i = 0; i < hub->subscription_count; ++i) {
+        hub->subscriptions[i].list[li] &= (uint8_t)clear_mask;
+    }
+}
+
 void am_event_async_unsubscribe_all(
     struct am_event_async_hub* hub, int handler_id
 ) {
     AM_ASSERT(handler_id >= 0);
     AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
 
-    int li = handler_id / 8;
-    unsigned clear_mask = ~(1U << (unsigned)(handler_id % 8));
-
     am_event_crit_enter();
 
     AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
 
-    for (int i = 0; i < hub->subscription_count; ++i) {
-        hub->subscriptions[i].list[li] &= (uint8_t)clear_mask;
-    }
+    unsubscribe_all_unsafe(hub, (unsigned)handler_id);
 
     am_event_crit_exit();
 }
@@ -182,12 +189,7 @@ void am_event_async_unregister_unsafe(
 
     AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
 
-    int h = handler_id / 8;
-    unsigned clear_mask = ~(1U << (unsigned)(handler_id % 8));
-
-    for (int i = 0; i < hub->subscription_count; ++i) {
-        hub->subscriptions[i].list[h] &= (uint8_t)clear_mask;
-    }
+    unsubscribe_all_unsafe(hub, (unsigned)handler_id);
 
     int pos = 0;
     while (pos < hub->handler_count && hub->ordered_ids[pos] != handler_id) {

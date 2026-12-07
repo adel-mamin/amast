@@ -91,7 +91,7 @@ static void am_ao_stop_(struct am_ao* ao) {
     AM_ASSERT(me->async_hub.contexts[ao->index] == ao);
     am_event_async_unregister_unsafe(&me->async_hub, ao->index);
 
-    am_event_queue_flush_unsafe(&ao->event_queue);
+    am_event_queue_flush_unsafe(&ao->event_queue, me->async_hub.alloc);
     am_event_queue_deinit(&ao->event_queue);
     am_bit_u64_clear(&am_ready_aos_, ao->prio);
 
@@ -157,7 +157,7 @@ bool am_ao_step(void) {
         am_event_crit_exit();
 
         enum am_rc rc = am_event_queue_pop_front_with_cb(
-            &ao->event_queue, am_ao_handle, ao
+            &ao->event_queue, me->async_hub.alloc, am_ao_handle, ao
         );
         AM_ASSERT(AM_RC_OK == rc);
 
@@ -191,9 +191,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
 
     struct am_ao_state* me = &am_ao_state_;
-    am_event_queue_init(
-        &ao->event_queue, cfg->queue, cfg->queue_size, me->async_hub.alloc
-    );
+    am_event_queue_init(&ao->event_queue, cfg->queue, cfg->queue_size);
 
     ao->prio = (uint8_t)cfg->prio;
     ao->name = cfg->name;

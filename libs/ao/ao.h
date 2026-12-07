@@ -40,18 +40,19 @@
 #include "event/event_common.h"
 #include "event/event_queue.h"
 #include "event/event_async.h"
-#include "pal/pal.h"
 #include "fsm/fsm.h"
 #include "hsm/hsm.h"
 #include "timer/timer.h"
 
 #ifndef AM_AO_NUM_MAX
-/** Maximum number of simultaneously started active objects. */
+/**
+ * Maximum number of simultaneously started active objects.
+ * In preemptive mode each started active object also needs a PAL task slot.
+ */
 #define AM_AO_NUM_MAX 64
 #endif
 
 AM_ASSERT_STATIC(AM_AO_NUM_MAX > 0);
-AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_TASK_NUM_MAX);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_EVT_HANDLERS_NUM_MAX);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= UINT8_MAX);
 

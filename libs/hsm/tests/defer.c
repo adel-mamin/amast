@@ -64,6 +64,7 @@ struct test_defer {
     struct am_hsm hsm;
     struct am_event_queue event_queue;
     struct am_event_queue defer_queue;
+    struct am_event_alloc* alloc;
     AM_PRINTF(1, 0) void (*log)(const char* fmt, ...);
     char log_buf[256];
 };
@@ -88,7 +89,7 @@ static enum am_rc defer_s1(struct am_hsm* hsm, const struct am_event* event) {
     switch (event->id) {
     case AM_EVT_EXIT:
         (void)am_event_queue_pop_front_with_cb(
-            &me->defer_queue, defer_push_front, me
+            &me->defer_queue, me->alloc, defer_push_front, me
         );
         return am_hsm_handled(hsm);
     case HSM_EVT_A:
@@ -130,17 +131,18 @@ static void defer_init(
     struct test_defer* me = &m_test_defer;
     am_hsm_init(&me->hsm, defer_initial);
     me->log = log;
+    me->alloc = alloc;
 
     /* setup HSM event queue */
     {
         static const struct am_event* pool[2];
-        am_event_queue_init(&me->event_queue, pool, AM_COUNTOF(pool), alloc);
+        am_event_queue_init(&me->event_queue, pool, AM_COUNTOF(pool));
     }
 
     /* setup HSM defer queue */
     {
         static const struct am_event* pool[2];
-        am_event_queue_init(&me->defer_queue, pool, AM_COUNTOF(pool), alloc);
+        am_event_queue_init(&me->defer_queue, pool, AM_COUNTOF(pool));
     }
 }
 
@@ -166,7 +168,7 @@ static void defer_commit(void) {
     struct test_defer* me = &m_test_defer;
     while (!am_event_queue_is_empty(&me->event_queue)) {
         enum am_rc rc = am_event_queue_pop_front_with_cb(
-            &me->event_queue, defer_dispatch, me
+            &me->event_queue, me->alloc, defer_dispatch, me
         );
         AM_ASSERT(AM_RC_OK == rc);
     }

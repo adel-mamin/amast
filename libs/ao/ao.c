@@ -85,20 +85,27 @@ void am_ao_publish(const struct am_event* event) {
     am_ao_publish_exclude_x(event, /*ao=*/NULL, /*margin=*/0);
 }
 
-bool am_ao_post_fifo_x(
-    struct am_ao* ao, const struct am_event* event, int margin
+static bool am_ao_post_x(
+    struct am_ao* ao,
+    const struct am_event* event,
+    struct am_event_queue_policy policy
 ) {
     AM_ASSERT(ao);
     AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->init_called));
     AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->running));
     AM_ASSERT(event);
-    AM_ASSERT(margin >= 0);
-
-    struct am_ao_state* me = &am_ao_state_;
-    struct am_event_queue_policy policy = {.lifo = 0, .margin = margin};
+    AM_ASSERT(policy.margin >= 0);
 
     return am_event_async_post(
-        &me->async_hub, /*dest_id=*/ao->index, event, policy
+        &am_ao_state_.async_hub, /*dest_id=*/ao->index, event, policy
+    );
+}
+
+bool am_ao_post_fifo_x(
+    struct am_ao* ao, const struct am_event* event, int margin
+) {
+    return am_ao_post_x(
+        ao, event, (struct am_event_queue_policy){.margin = margin}
     );
 }
 
@@ -110,17 +117,10 @@ void am_ao_post_fifo(struct am_ao* ao, const struct am_event* event) {
 bool am_ao_post_lifo_x(
     struct am_ao* ao, const struct am_event* event, int margin
 ) {
-    AM_ASSERT(ao);
-    AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->init_called));
-    AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->running));
-    AM_ASSERT(event);
-    AM_ASSERT(margin >= 0);
-
-    struct am_ao_state* me = &am_ao_state_;
-    struct am_event_queue_policy policy = {.lifo = 1, .margin = margin};
-
-    return am_event_async_post(
-        &me->async_hub, /*dest_id=*/ao->index, event, policy
+    return am_ao_post_x(
+        ao,
+        event,
+        (struct am_event_queue_policy){.lifo = true, .margin = margin}
     );
 }
 

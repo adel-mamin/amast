@@ -39,7 +39,12 @@
 #include "common/types.h"
 #include "event_common.h"
 
-/** Event queue handler. */
+/**
+ * Event queue handler.
+ *
+ * The allocator is not stored in the queue. Operations that release dynamic
+ * events must receive the allocator from which those events were allocated.
+ */
 struct am_event_queue {
     int rd;        /**< read index */
     int wr;        /**< write index */
@@ -47,8 +52,6 @@ struct am_event_queue {
     int nfree_min; /**< minimum number of free slots observed so far */
     int capacity;  /**< queue capacity [number of items of isize] */
     const struct am_event** events; /**< event queue */
-
-    struct am_event_alloc* alloc; /**< the event allocator */
 };
 
 /** Event queue handling policy. */
@@ -89,13 +92,9 @@ extern "C" {
  * @param queue    the queue
  * @param events   the array of event pointers
  * @param nevents  the number of event pointers in \a events
- * @param alloc    the event memory allocator
  */
 void am_event_queue_init(
-    struct am_event_queue* queue,
-    const struct am_event* events[],
-    int nevents,
-    struct am_event_alloc* alloc
+    struct am_event_queue* queue, const struct am_event* events[], int nevents
 );
 
 /**
@@ -132,6 +131,8 @@ void am_event_queue_deinit(struct am_event_queue* queue);
  * to understand the limitations.
  *
  * @param queue   the event queue
+ * @param alloc   the allocator owning the event, or NULL if no dynamic
+ *                event can be released
  * @param event   the event to push
  * @param policy  the event queue handling policy
  *
@@ -142,6 +143,7 @@ void am_event_queue_deinit(struct am_event_queue* queue);
  */
 enum am_rc am_event_queue_push(
     struct am_event_queue* queue,
+    struct am_event_alloc* alloc,
     const struct am_event* event,
     struct am_event_queue_policy policy
 );
@@ -206,6 +208,8 @@ enum am_rc am_event_queue_try_push_unsafe(
  * to understand the limitations.
  *
  * @param queue   the event queue
+ * @param alloc   the allocator owning the event, or NULL if no dynamic
+ *                event can be released
  * @param event   the event to push
  * @param policy  the event queue handling policy
  *
@@ -216,6 +220,7 @@ enum am_rc am_event_queue_try_push_unsafe(
  */
 enum am_rc am_event_queue_push_unsafe(
     struct am_event_queue* queue,
+    struct am_event_alloc* alloc,
     const struct am_event* event,
     struct am_event_queue_policy policy
 );
@@ -227,7 +232,7 @@ enum am_rc am_event_queue_push_unsafe(
  *
  * Event Ownership:
  * - On success, queue owns the event.
- * - On failure, the event is released by this function.
+ * - On failure, assert crash.
  * - Caller must not use the event after this call.
  *
  * Thread safe.
@@ -305,6 +310,8 @@ typedef bool (*am_event_handler_fn)(void* ctx, const struct am_event* event);
  * to understand the limitations.
  *
  * @param queue  queue of events
+ * @param alloc  the allocator owning the dynamic events, or NULL if
+ *               no dynamic event can be released
  * @param cb     the popped event is provided to this callback.
  *               If set to NULL, then event is popped and immediately
  *               recycled. Therefore cb set to NULL can be used, when
@@ -316,7 +323,10 @@ typedef bool (*am_event_handler_fn)(void* ctx, const struct am_event* event);
  * @retval #AM_RC_ERR  the event was not popped
  */
 enum am_rc am_event_queue_pop_front_with_cb(
-    struct am_event_queue* queue, am_event_handler_fn cb, void* ctx
+    struct am_event_queue* queue,
+    struct am_event_alloc* alloc,
+    am_event_handler_fn cb,
+    void* ctx
 );
 
 /**
@@ -401,10 +411,14 @@ int am_event_queue_get_nfree_min(const struct am_event_queue* queue);
  * Thread unsafe.
  *
  * @param queue  the event queue to flush
+ * @param alloc  the allocator owning the dynamic events, or NULL if
+ *               no dynamic event can be released
  *
  * @return the number of events flushed
  */
-int am_event_queue_flush_unsafe(struct am_event_queue* queue);
+int am_event_queue_flush_unsafe(
+    struct am_event_queue* queue, struct am_event_alloc* alloc
+);
 
 /**
  * Peek event at specified index in event queue.

@@ -92,17 +92,11 @@ static bool test_event_pop_handle(void* ctx, const struct am_event* event) {
 /* cppcheck-suppress-end constParameterCallback */
 
 static void test_am_event_queue(const int capacity, const int rdwr_num) {
-    struct am_event_alloc alloc;
-    am_event_alloc_init(&alloc);
-    am_event_alloc_add_pool(
-        &alloc, &buf1, sizeof(buf1), sizeof(buf1), AM_ALIGNOF(am_event_t)
-    );
-
     const struct am_event* pool[capacity];
 
     struct am_event_queue q = {0};
     AM_ASSERT(!am_event_queue_is_valid(&q));
-    am_event_queue_init(&q, pool, capacity, &alloc);
+    am_event_queue_init(&q, pool, capacity);
     AM_ASSERT(am_event_queue_is_valid(&q));
     AM_ASSERT(am_event_queue_is_empty(&q));
 
@@ -128,7 +122,9 @@ static void test_am_event_queue(const int capacity, const int rdwr_num) {
     }
 
     for (int i = 0; i < rdwr_num; ++i) {
-        am_event_queue_pop_front_with_cb(&q, test_event_pop_handle, &events[i]);
+        am_event_queue_pop_front_with_cb(
+            &q, /*alloc=*/NULL, test_event_pop_handle, &events[i]
+        );
     }
 
     for (int i = 0; i < rdwr_num; ++i) {
@@ -144,7 +140,9 @@ static void test_am_event_queue(const int capacity, const int rdwr_num) {
     }
 
     for (int i = (rdwr_num - 1); i >= 0; --i) {
-        am_event_queue_pop_front_with_cb(&q, test_event_pop_handle, &events[i]);
+        am_event_queue_pop_front_with_cb(
+            &q, /*alloc=*/NULL, test_event_pop_handle, &events[i]
+        );
     }
 
     AM_ASSERT(am_event_queue_get_nbusy_unsafe(&q) == 0);
@@ -158,11 +156,59 @@ enum {
     EVT_PUB_MAX,
 };
 
+/* Verify that the allocator is supplied only when an event can be released. */
+static void test_event_queue_allocator(void) {
+    struct am_event_alloc alloc;
+    am_event_alloc_init(&alloc);
+    char pool[2 * AM_POOL_BLOCK_SIZEOF(struct am_event)] AM_ALIGNED(
+        AM_ALIGN_MAX
+    );
+    am_event_alloc_add_pool(
+        &alloc,
+        pool,
+        sizeof(pool),
+        AM_POOL_BLOCK_SIZEOF(struct am_event),
+        AM_ALIGNOF(am_event_t)
+    );
+
+    const struct am_event* storage[2];
+    struct am_event_queue queue;
+    am_event_queue_init(&queue, storage, AM_COUNTOF(storage));
+
+    const struct am_event* e =
+        am_event_allocate(&alloc, EVT_TEST, sizeof(struct am_event));
+    AM_ASSERT(AM_RC_QUEUE_WAS_EMPTY == am_event_queue_push_back(&queue, e));
+
+    /* Both owning push APIs recycle an unreferenced event on failure. */
+    struct am_event_queue_policy policy = {.margin = 1};
+    e = am_event_allocate(&alloc, EVT_TEST, sizeof(struct am_event));
+    AM_ASSERT(AM_RC_ERR == am_event_queue_push(&queue, &alloc, e, policy));
+    AM_ASSERT(1 == am_event_alloc_get_nfree(&alloc, 0));
+
+    e = am_event_allocate(&alloc, EVT_TEST, sizeof(struct am_event));
+    am_event_crit_enter();
+    AM_ASSERT(
+        AM_RC_ERR == am_event_queue_push_unsafe(&queue, &alloc, e, policy)
+    );
+    am_event_crit_exit();
+    AM_ASSERT(1 == am_event_alloc_get_nfree(&alloc, 0));
+
+    /* Flush a mixture of static and dynamic events using the allocator. */
+    static const struct am_event event = {.id = EVT_TEST};
+    AM_ASSERT(AM_RC_OK == am_event_queue_push_front(&queue, &event));
+    am_event_crit_enter();
+    AM_ASSERT(2 == am_event_queue_flush_unsafe(&queue, &alloc));
+    am_event_crit_exit();
+    AM_ASSERT(2 == am_event_alloc_get_nfree(&alloc, 0));
+    AM_ASSERT(am_event_queue_is_empty(&queue));
+    am_event_queue_deinit(&queue);
+}
+
 static bool test_event_enqueue(
     void* ctx, const struct am_event* event, struct am_event_queue_policy policy
 ) {
     struct am_event_queue* queue = ctx;
-    enum am_rc rc = am_event_queue_push_unsafe(queue, event, policy);
+    enum am_rc rc = am_event_queue_try_push_unsafe(queue, event, policy);
     return rc != AM_RC_ERR;
 }
 
@@ -199,9 +245,7 @@ static void test_event_async_publish_two_succeed_two_fail(void) {
 
     { /* async event consumer 1 */
         static const struct am_event* queue_pool[2];
-        am_event_queue_init(
-            &queue[0], queue_pool, AM_COUNTOF(queue_pool), &alloc
-        );
+        am_event_queue_init(&queue[0], queue_pool, AM_COUNTOF(queue_pool));
 
         const int handler_id = 0;
         am_event_async_register_with_id(
@@ -212,9 +256,7 @@ static void test_event_async_publish_two_succeed_two_fail(void) {
     }
     { /* async event consumer 2 */
         static const struct am_event* queue_pool[2];
-        am_event_queue_init(
-            &queue[1], queue_pool, AM_COUNTOF(queue_pool), &alloc
-        );
+        am_event_queue_init(&queue[1], queue_pool, AM_COUNTOF(queue_pool));
 
         const int handler_id = 1;
         am_event_async_register_with_id(
@@ -250,28 +292,28 @@ static void test_event_async_publish_two_succeed_two_fail(void) {
     enum am_rc rc = AM_RC_OK;
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[0], test_event_proc, /*ctx=*/NULL
+        &queue[0], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_OK);
 
     AM_ASSERT(1 == am_event_alloc_get_nfree(&alloc, /*index=*/0));
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[0], test_event_proc, /*ctx=*/NULL
+        &queue[0], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_ERR);
 
     AM_ASSERT(1 == am_event_alloc_get_nfree(&alloc, /*index=*/0));
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[1], test_event_proc, /*ctx=*/NULL
+        &queue[1], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_OK);
 
     AM_ASSERT(2 == am_event_alloc_get_nfree(&alloc, /*index=*/0));
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[1], test_event_proc, /*ctx=*/NULL
+        &queue[1], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_ERR);
 
@@ -304,9 +346,7 @@ static void test_event_async_publish_one_fail_one_succeeds(void) {
 
     { /* async event consumer 1 */
         static const struct am_event* queue_pool[2];
-        am_event_queue_init(
-            &queue[0], queue_pool, AM_COUNTOF(queue_pool), &alloc
-        );
+        am_event_queue_init(&queue[0], queue_pool, AM_COUNTOF(queue_pool));
 
         const int handler_id = 0;
         am_event_async_register_with_id(
@@ -317,9 +357,7 @@ static void test_event_async_publish_one_fail_one_succeeds(void) {
     }
     { /* async event consumer 2 */
         static const struct am_event* queue_pool[3];
-        am_event_queue_init(
-            &queue[1], queue_pool, AM_COUNTOF(queue_pool), &alloc
-        );
+        am_event_queue_init(&queue[1], queue_pool, AM_COUNTOF(queue_pool));
 
         const int handler_id = 1;
         am_event_async_register_with_id(
@@ -355,28 +393,28 @@ static void test_event_async_publish_one_fail_one_succeeds(void) {
     enum am_rc rc = AM_RC_OK;
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[0], test_event_proc, /*ctx=*/NULL
+        &queue[0], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_OK);
 
     AM_ASSERT(0 == am_event_alloc_get_nfree(&alloc, /*index=*/0));
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[1], test_event_proc, /*ctx=*/NULL
+        &queue[1], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_OK);
 
     AM_ASSERT(1 == am_event_alloc_get_nfree(&alloc, /*index=*/0));
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[0], test_event_proc, /*ctx=*/NULL
+        &queue[0], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_ERR);
 
     AM_ASSERT(1 == am_event_alloc_get_nfree(&alloc, /*index=*/0));
 
     rc = am_event_queue_pop_front_with_cb(
-        &queue[1], test_event_proc, /*ctx=*/NULL
+        &queue[1], &alloc, test_event_proc, /*ctx=*/NULL
     );
     AM_ASSERT(rc == AM_RC_OK);
 
@@ -729,16 +767,25 @@ static void test_event_async_priority_reuse(void) {
     AM_ASSERT(async_lock_count == 3);
     AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 2);
 
+    /* Unsubscribing all keeps the handler available for direct posting. */
+    am_event_async_unsubscribe_all(&hub, 1);
+    order.count = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 1 && order.ids[0] == 0);
+    AM_ASSERT(am_event_async_post(&hub, 1, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[1] == 2);
+
     /* Popping a static event acquires only the queue lock. */
     struct am_event_queue queue;
     const struct am_event* pool[1];
-    am_event_queue_init(&queue, pool, AM_COUNTOF(pool), NULL);
+    am_event_queue_init(&queue, pool, AM_COUNTOF(pool));
     AM_ASSERT(
         AM_RC_QUEUE_WAS_EMPTY == am_event_queue_push_back(&queue, &event)
     );
     async_lock_count = 0;
-    enum am_rc rc =
-        am_event_queue_pop_front_with_cb(&queue, test_event_pop_handle, &event);
+    enum am_rc rc = am_event_queue_pop_front_with_cb(
+        &queue, /*alloc=*/NULL, test_event_pop_handle, &event
+    );
     AM_ASSERT(AM_RC_OK == rc);
     AM_ASSERT(async_lock_count == 1);
     am_event_queue_deinit(&queue);
@@ -1001,6 +1048,7 @@ int main(void) {
     test_am_event_queue(/*capacity=*/2, /*rdwr_num=*/1);
     test_am_event_queue(/*capacity=*/3, /*rdwr_num=*/3);
 
+    test_event_queue_allocator();
     test_event_async_publish_two_succeed_two_fail();
     test_event_async_publish_one_fail_one_succeeds();
     test_event_async_common_callback();

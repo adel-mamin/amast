@@ -91,7 +91,7 @@ static void am_ao_stop_(struct am_ao* ao) {
     AM_ASSERT(me->async_hub.contexts[ao->index] == ao);
     am_event_async_unregister_unsafe(&me->async_hub, ao->index);
 
-    am_event_queue_flush_unsafe(&ao->event_queue);
+    am_event_queue_flush_unsafe(&ao->event_queue, me->async_hub.alloc);
     am_event_queue_deinit(&ao->event_queue);
 
     ao->index = UINT8_MAX;
@@ -110,10 +110,11 @@ static void am_ao_task(void* param) {
     AM_ASSERT(param);
 
     struct am_ao* ao = param;
+    struct am_ao_state* me = &am_ao_state_;
 
     while (AM_LIKELY(!ao->stop_requested)) {
         enum am_rc rc = am_event_queue_pop_front_with_cb(
-            &ao->event_queue, am_ao_handle, ao
+            &ao->event_queue, me->async_hub.alloc, am_ao_handle, ao
         );
         if (AM_RC_ERR == rc) {
             /* Notifications remain pending until consumed by the wait. */
@@ -157,9 +158,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     AM_ASSERT(cfg->queue_size > 0);
 
     struct am_ao_state* me = &am_ao_state_;
-    am_event_queue_init(
-        &ao->event_queue, cfg->queue, cfg->queue_size, me->async_hub.alloc
-    );
+    am_event_queue_init(&ao->event_queue, cfg->queue, cfg->queue_size);
 
     ao->prio = (uint8_t)cfg->prio;
     ao->name = cfg->name;

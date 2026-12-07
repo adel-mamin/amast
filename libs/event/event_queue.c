@@ -39,10 +39,7 @@
 #include "event_queue.h"
 
 void am_event_queue_init(
-    struct am_event_queue* queue,
-    const struct am_event* events[],
-    int nevents,
-    struct am_event_alloc* alloc
+    struct am_event_queue* queue, const struct am_event* events[], int nevents
 ) {
     AM_ASSERT(queue);
     AM_ASSERT(events);
@@ -53,7 +50,6 @@ void am_event_queue_init(
     queue->events = events;
     queue->capacity = nevents;
     queue->nfree = queue->nfree_min = queue->capacity;
-    queue->alloc = alloc;
 }
 
 void am_event_queue_deinit(struct am_event_queue* queue) {
@@ -112,7 +108,7 @@ static const struct am_event* am_event_queue_pop_front_unsafe(
     AM_ASSERT(queue);
     AM_ASSERT(queue->events);
 
-    if (am_event_queue_is_empty_unsafe(queue)) {
+    if (queue->nfree == queue->capacity) {
         return NULL;
     }
     const struct am_event* event = queue->events[queue->rd];
@@ -151,23 +147,26 @@ int am_event_queue_get_nfree_min(const struct am_event_queue* queue) {
 enum am_rc am_event_queue_push_back(
     struct am_event_queue* queue, const struct am_event* event
 ) {
-    return am_event_queue_push(queue, event, AM_EVENT_QUEUE_POLICY_DEFAULT);
+    return am_event_queue_push(
+        queue, /*alloc=*/NULL, event, AM_EVENT_QUEUE_POLICY_DEFAULT
+    );
 }
 
 enum am_rc am_event_queue_push_front(
     struct am_event_queue* queue, const struct am_event* event
 ) {
     struct am_event_queue_policy policy = {.lifo = 1};
-    return am_event_queue_push(queue, event, policy);
+    return am_event_queue_push(queue, /*alloc=*/NULL, event, policy);
 }
 
 enum am_rc am_event_queue_push(
     struct am_event_queue* queue,
+    struct am_event_alloc* alloc,
     const struct am_event* event,
     struct am_event_queue_policy policy
 ) {
     am_event_crit_enter();
-    enum am_rc rc = am_event_queue_push_unsafe(queue, event, policy);
+    enum am_rc rc = am_event_queue_push_unsafe(queue, alloc, event, policy);
     am_event_crit_exit();
 
     return rc;
@@ -233,6 +232,7 @@ enum am_rc am_event_queue_try_push_unsafe(
 
 enum am_rc am_event_queue_push_unsafe(
     struct am_event_queue* queue,
+    struct am_event_alloc* alloc,
     const struct am_event* event,
     struct am_event_queue_policy policy
 ) {
@@ -240,7 +240,7 @@ enum am_rc am_event_queue_push_unsafe(
 
     if (AM_RC_ERR == rc) {
         if (0 == event->ref_counter) {
-            am_event_free_unsafe(queue->alloc, event);
+            am_event_free_unsafe(alloc, event);
         }
     }
 
@@ -248,7 +248,10 @@ enum am_rc am_event_queue_push_unsafe(
 }
 
 enum am_rc am_event_queue_pop_front_with_cb(
-    struct am_event_queue* queue, am_event_handler_fn cb, void* ctx
+    struct am_event_queue* queue,
+    struct am_event_alloc* alloc,
+    am_event_handler_fn cb,
+    void* ctx
 ) {
     AM_ASSERT(queue);
 
@@ -277,18 +280,20 @@ enum am_rc am_event_queue_pop_front_with_cb(
      */
     AM_ASSERT(id == event->id); /* cppcheck-suppress knownArgument */
 
-    am_event_free(queue->alloc, event);
+    am_event_free(alloc, event);
 
     return AM_RC_OK;
 }
 
-int am_event_queue_flush_unsafe(struct am_event_queue* queue) {
+int am_event_queue_flush_unsafe(
+    struct am_event_queue* queue, struct am_event_alloc* alloc
+) {
     int cnt = 0;
     const struct am_event* e = NULL;
     while ((e = am_event_queue_pop_front_unsafe(queue)) != NULL) {
         ++cnt;
         AM_ASSERT(cnt <= queue->capacity);
-        am_event_free_unsafe(queue->alloc, e);
+        am_event_free_unsafe(alloc, e);
     }
     return cnt;
 }
