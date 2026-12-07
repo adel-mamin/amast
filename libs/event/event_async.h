@@ -36,6 +36,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "common/macros.h"
 #include "event_common.h"
 #include "event_queue.h"
 
@@ -64,6 +65,10 @@ typedef bool (*am_event_async_enqueue_fn)(
     void* ctx, const struct am_event* event, struct am_event_queue_policy policy
 );
 
+/* IDs and the number of registered handlers fit in uint8_t. */
+AM_ASSERT_STATIC(AM_EVT_HANDLERS_NUM_MAX > 0);
+AM_ASSERT_STATIC(AM_EVT_HANDLERS_NUM_MAX <= UINT8_MAX);
+
 /** Asynchronous event hub. */
 struct am_event_async_hub {
     /** User defined pubsub list. */
@@ -78,6 +83,15 @@ struct am_event_async_hub {
         /** Event handler context */
         void* ctx;
     } handlers[AM_EVT_HANDLERS_NUM_MAX]; /**< event handlers */
+
+    /** Publication priority of each registered handler. */
+    uint8_t handler_priorities[AM_EVT_HANDLERS_NUM_MAX];
+
+    /** Registered IDs, sorted by descending priority, then ascending ID. */
+    uint8_t ordered_ids[AM_EVT_HANDLERS_NUM_MAX];
+
+    /** Number of entries in ordered_ids. */
+    uint8_t handler_count;
 
     /** Handler generations. */
     uint8_t handler_generations[AM_EVT_HANDLERS_NUM_MAX];
@@ -213,17 +227,17 @@ void am_event_async_unsubscribe_all(
  *                    am_event_async_unsubscribe_all(),
  *                    am_event_async_unsubscribe(),
  *                    am_event_async_unregister()
- *                    Also defines the priority of the event handler:
- *                    the event handlers with larger ID value get
- *                    published events before the event handler with
- *                    smaller ID value.
- *                    This is done in am_event_async_publish().
+ *                    Valid range [0, AM_EVT_HANDLERS_NUM_MAX - 1].
+ * @param prio  publication priority in [AM_PRIO_MIN, AM_PRIO_MAX].
+ *              Higher values receive published events first. Handlers may
+ *              share a priority; equal priorities are ordered by ascending ID.
  */
 void am_event_async_register_with_id(
     struct am_event_async_hub* hub,
     am_event_async_enqueue_fn fn,
     void* ctx,
-    int handler_id
+    int handler_id,
+    int prio
 );
 
 /**
@@ -286,12 +300,20 @@ bool am_event_async_post_unsafe(
  * Publish event to subscribed event handlers.
  *
  * This function delivers @p event to all event handlers subscribed to the
- * event ID carried by @p event.
+ * event ID carried by @p event, in descending publication priority order.
+ * Handlers of equal priority are visited in ascending handler ID order.
+ *
+ * Subscribers, priorities and handler generations are captured together
+ * at the beginning of publication. A handler unregistered or replaced
+ * during publication is skipped. Subscriptions changed after the snapshot
+ * do not affect that publication. Each delivery uses a separate critical
+ * section. A handler ID must not be registered 256 times while an earlier
+ * publication targeting it is still in progress (generation wraparound).
  *
  * @param hub           asynchronous event hub
  * @param event         input event
  * @param policy        event queue posting policy
- * @return true if published to all subscribers, false otherwise
+ * @return true if no attempted delivery failed, false otherwise
  */
 bool am_event_async_publish(
     struct am_event_async_hub* hub,

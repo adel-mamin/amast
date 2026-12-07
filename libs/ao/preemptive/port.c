@@ -25,7 +25,9 @@
  */
 
 #include <stdbool.h>
+#include <stdint.h>
 
+#include "common/prio.h"
 #include "common/compiler.h"
 #include "common/macros.h"
 #include "common/types.h"
@@ -67,7 +69,7 @@ static void am_ao_task_init(void* param) {
     me->crit_exit();
 
     am_event_async_register_with_id(
-        &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->prio.ao
+        &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->index, ao->prio
     );
 
     if (ao->user_init_handler) {
@@ -85,7 +87,7 @@ static void am_ao_stop_(struct am_ao* ao) {
         ao->user_deinit_handler(ao->ctx);
     }
 
-    am_event_async_unregister(&me->async_hub, ao->prio.ao);
+    am_event_async_unregister(&me->async_hub, ao->index);
 
     me->crit_enter();
 
@@ -149,7 +151,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     AM_ASSERT(ao);
     AM_ASSERT(ao->init_called);
     AM_ASSERT(cfg);
-    AM_ASSERT(am_ao_prio_is_valid(cfg->prio));
+    AM_ASSERT(am_prio_is_valid(cfg->prio));
     AM_ASSERT(cfg->queue);
     AM_ASSERT(cfg->queue_size > 0);
 
@@ -158,7 +160,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
         &ao->event_queue, cfg->queue, cfg->queue_size, me->alloc
     );
 
-    ao->prio = cfg->prio;
+    ao->prio = (uint8_t)cfg->prio;
     ao->name = cfg->name;
     ao->init_event = cfg->init_event;
     ao->stop_requested = false;
@@ -174,7 +176,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     (void)am_task_start(&(struct am_task_cfg){
         .name = cfg->name,
-        .prio = cfg->prio.task,
+        .prio = cfg->prio,
         .stack = cfg->stack,
         .stack_size = cfg->stack_size,
         .init_fn = am_ao_task_init,
@@ -195,6 +197,12 @@ void am_ao_notify(const struct am_ao* ao) {
 
 void am_ao_notify_unsafe(const struct am_ao* ao) { am_ao_notify(ao); }
 
+bool am_ao_is_own(const struct am_ao* ao) {
+    int id = am_task_get_own_id();
+    return (id != AM_TASK_ID_MAIN) && (id != AM_TASK_ID_NONE) &&
+           (id == AM_ATOMIC_LOAD_N(&ao->task_id));
+}
+
 int am_ao_get_own_prio(void) {
     int task_id = am_task_get_own_id();
     AM_ASSERT(AM_TASK_ID_MAIN != task_id);
@@ -207,7 +215,7 @@ int am_ao_get_own_prio(void) {
     for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
         struct am_ao* ao = me->aos[i];
         if (ao && AM_ATOMIC_LOAD_N(&ao->task_id) == task_id) {
-            prio = ao->prio.ao;
+            prio = ao->prio;
             break;
         }
     }

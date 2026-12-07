@@ -48,6 +48,11 @@
 #define AM_EVT_HANDLERS_NUM_MAX 64
 #endif
 
+/** Maximum logical priority. Valid range: [1,63]. */
+#ifndef AM_PRIO_MAX
+#define AM_PRIO_MAX 63
+#endif
+
 /**
  * The maximum number of active objects.
  * Valid range: [1,64].

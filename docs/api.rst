@@ -40,6 +40,20 @@ Common Macros And Constants
 
 .. doxygendefine:: AM_VCAST
 
+.. doxygendefine:: AM_PRIO_INVALID
+
+.. doxygendefine:: AM_PRIO_MIN
+
+.. doxygendefine:: AM_PRIO_MAX
+
+.. doxygendefine:: AM_PRIO_LOW
+
+.. doxygendefine:: AM_PRIO_MID
+
+.. doxygendefine:: AM_PRIO_HIGH
+
+.. doxygenfunction:: am_prio_is_valid
+
 .. _common_types:
 
 Common Types
@@ -475,22 +489,9 @@ The source code of the corresponding header file is in `ao.h <https://github.com
 .. doxygenstruct:: am_ao_global_cfg
    :members:
 
-.. doxygenstruct:: am_ao_prio
-   :members:
-
 .. doxygendefine:: AM_AO_NUM_MAX
 
-.. doxygendefine:: AM_PRIO_INVALID
-
-.. doxygendefine:: AM_PRIO_MIN
-
-.. doxygendefine:: AM_PRIO_MAX
-
 .. doxygenstruct:: am_event_subscription
-
-.. doxygenfunction:: am_ao_prio_make
-
-.. doxygenfunction:: am_ao_prio_is_valid
 
 .. doxygenfunction:: am_ao_publish_exclude_x
 

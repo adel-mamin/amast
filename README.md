@@ -441,7 +441,7 @@ int main(void) {
         &app.ao,
         &(struct am_ao_cfg){
             .name = "app",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = event_queue,
             .queue_size = AM_COUNTOF(event_queue),
         }

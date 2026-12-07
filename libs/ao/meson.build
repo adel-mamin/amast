@@ -64,6 +64,7 @@ if pal_backend != 'stubs'
         [
             'tests' / 'minimal.c'
         ],
+        c_args: ['-DAM_TEST_PREEMPTIVE'],
         dependencies: [
             libao_preemptive_dep,
             libpal_dep,
@@ -93,14 +94,19 @@ if pal_backend != 'stubs'
     e = executable(
         'priority_cooperative',
         ['tests' / 'priority.c'],
-        c_args: ['-DAM_AO_NUM_MAX=2'],
-        dependencies: [libao_cooperative_dep, libpal_dep, libassert_dep])
+        c_args: ['-DAM_AO_NUM_MAX=2', '-DAM_EVT_HANDLERS_NUM_MAX=2'],
+        dependencies: [libao_cooperative_dep, libpal_dep])
     test('priority_cooperative', e, suite: 'ao')
+    test('priority_duplicate_cooperative', e, args: ['--duplicate'], suite: 'ao')
 
     e = executable(
         'priority_preemptive',
         ['tests' / 'minimal.c'],
-        c_args: ['-DAM_AO_NUM_MAX=2'],
+        c_args: [
+            '-DAM_TEST_PREEMPTIVE',
+            '-DAM_AO_NUM_MAX=2',
+            '-DAM_EVT_HANDLERS_NUM_MAX=2',
+        ],
         dependencies: [libao_preemptive_dep, libpal_dep, libassert_dep, libhsm_dep])
     test('priority_preemptive', e, suite: 'ao')
 

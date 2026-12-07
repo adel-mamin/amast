@@ -37,6 +37,7 @@
 #include "common/compiler.h"
 #include "common/constants.h"
 #include "common/macros.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "event/event_pool.h"
 #include "timer/timer.h"
@@ -155,7 +156,7 @@ int main(void) {
         table_get_ao(),
         &(struct am_ao_cfg){
             .name = "table",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = queue_table,
             .queue_size = AM_COUNTOF(queue_table), /* NOLINT */
         }
@@ -172,7 +173,7 @@ int main(void) {
             philo_get_ao(i),
             &(struct am_ao_cfg){
                 .name = names[i],
-                .prio = am_ao_prio_make(AM_PRIO_MIN + i),
+                .prio = AM_PRIO_MIN + i,
                 .queue = queue_philo[i],
                 .queue_size = AM_COUNTOF(queue_philo[i]),
             }

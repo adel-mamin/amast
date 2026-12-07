@@ -49,4 +49,20 @@ if unit_test and pal_backend != 'stubs'
         include_directories: inc
     )
     test('pal', e)
+
+    if pal_backend == 'posix' or pal_backend == 'libuv'
+        e = executable(
+            'pal_small',
+            ['test.c', pal_src, pal_backend / 'assert.c'],
+            c_args: [
+                '-DAM_TASK_NUM_MAX=8',
+                '-DAM_PRIO_MAX=63',
+                '-DAM_ASSERT_FAILURE_ENABLED=1',
+                pal_backend == 'libuv' ? ['-std=gnu11'] : [],
+            ],
+            dependencies: libpal_ext_dep,
+            include_directories: inc
+        )
+        test('pal_small', e)
+    endif
 endif

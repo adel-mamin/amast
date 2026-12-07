@@ -34,6 +34,7 @@
 #include <stdint.h>
 
 #include "common/macros.h"
+#include "common/prio.h"
 #include "timer/timer.h"
 #include "ringbuf/ringbuf.h"
 #include "ao/ao.h"
@@ -72,7 +73,7 @@ static void test_ringbuf_threading(void) {
         ringbuf_reader_get_ao(),
         &(struct am_ao_cfg){
             .name = "ringbuf_reader",
-            .prio = am_ao_prio_make(AM_PRIO_MID),
+            .prio = AM_PRIO_MID,
             .queue = queue_reader,
             .queue_size = AM_COUNTOF(queue_reader),
         }
@@ -83,7 +84,7 @@ static void test_ringbuf_threading(void) {
         ringbuf_writer_get_ao(),
         &(struct am_ao_cfg){
             .name = "ringbuf_writer",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = queue_writer,
             .queue_size = AM_COUNTOF(queue_writer),
         }

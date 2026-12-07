@@ -61,4 +61,13 @@ if unit_test
         include_directories: inc
     )
     test('event', e)
+
+    e = executable(
+        'event_small_hub',
+        ['test.c', slist_src],
+        c_args: ['-DAM_EVENT_POOLS_NUM_MAX=31', '-DAM_EVT_HANDLERS_NUM_MAX=2'],
+        dependencies: [libonesize_dep, libevent_dep, libassert_dep, libbit_dep],
+        include_directories: inc
+    )
+    test('event_small_hub', e)
 endif

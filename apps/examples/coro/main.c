@@ -69,6 +69,7 @@
 #include "common/constants.h"
 #include "common/macros.h"
 #include "common/types.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "timer/timer.h"
 #include "coro/coro.h"
@@ -330,7 +331,7 @@ int main(void) {
         &coro.ao,
         &(struct am_ao_cfg){
             .name = "coro",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = event_queue,
             .queue_size = AM_COUNTOF(event_queue),
         }

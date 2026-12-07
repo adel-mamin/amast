@@ -71,7 +71,7 @@ struct am_ao_state {
 extern struct am_ao_state am_ao_state_;
 
 /**
- * Reserve an AO registry slot and its unique priority.
+ * Reserve an AO registry slot.
  * Call with the critical section entered.
  *
  * @param ao  the active object
@@ -79,12 +79,18 @@ extern struct am_ao_state am_ao_state_;
 void am_ao_register_unsafe(struct am_ao* ao);
 
 /**
- * Release the AO registry slot and its priority.
+ * Release the AO registry slot.
  * Call with the critical section entered, after event handler removal.
  *
  * @param ao  the active object
  */
 void am_ao_unregister_unsafe(struct am_ao* ao);
+
+/**
+ * Check whether the caller is the given active object.
+ * Implemented by the scheduler port.
+ */
+bool am_ao_is_own(const struct am_ao* ao);
 
 /**
  * Notify active object about availability of new event(s).

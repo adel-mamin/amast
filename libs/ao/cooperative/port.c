@@ -26,11 +26,13 @@
 
 #include <stdbool.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "bit/bit.h"
 #include "common/compiler.h"
 #include "common/macros.h"
 #include "common/types.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "event/event_async.h"
 #include "event/event_queue.h"
@@ -39,9 +41,12 @@
 #include "state.h"
 
 static struct am_bit_u64 am_ready_aos_ = {0};
+/* Protected by the AO critical section; UINT8_MAX denotes a free priority. */
+static uint8_t am_prio_to_id_[AM_PRIO_MAX + 1];
 
 void am_ao_global_init_(void) {
     memset(&am_ready_aos_, 0, sizeof(am_ready_aos_));
+    memset(am_prio_to_id_, UINT8_MAX, sizeof(am_prio_to_id_));
 }
 
 static bool am_ao_handle(void* ctx, const struct am_event* event) {
@@ -75,14 +80,16 @@ static void am_ao_stop_(struct am_ao* ao) {
         me->running_ao = previous;
     }
 
-    am_event_async_unregister(&me->async_hub, ao->prio.ao);
+    am_event_async_unregister(&me->async_hub, ao->index);
 
     me->crit_enter();
 
     am_event_queue_flush_unsafe(&ao->event_queue);
     am_event_queue_deinit(&ao->event_queue);
-    am_bit_u64_clear(&am_ready_aos_, ao->prio.ao);
+    am_bit_u64_clear(&am_ready_aos_, ao->prio);
 
+    AM_ASSERT(am_prio_to_id_[ao->prio] == ao->index);
+    am_prio_to_id_[ao->prio] = UINT8_MAX;
     am_ao_unregister_unsafe(ao);
 
     AM_ATOMIC_STORE_N(&ao->init_called, false);
@@ -128,13 +135,14 @@ bool am_ao_step(void) {
         }
 
         int msb = am_bit_u64_msb(&am_ready_aos_);
-        AM_ASSERT(am_ao_event_enqueue_unsafe == me->async_hub.handlers[msb].fn);
-        struct am_ao* ao = me->async_hub.handlers[msb].ctx;
+        int id = am_prio_to_id_[msb];
+        AM_ASSERT(id < AM_AO_NUM_MAX);
+        struct am_ao* ao = me->aos[id];
         AM_ASSERT(ao);
-        AM_ASSERT(ao->prio.ao == msb);
+        AM_ASSERT(ao->prio == msb);
 
         if (am_event_queue_is_empty_unsafe(&ao->event_queue)) {
-            am_bit_u64_clear(&am_ready_aos_, ao->prio.ao);
+            am_bit_u64_clear(&am_ready_aos_, ao->prio);
             me->crit_exit();
             continue;
         }
@@ -170,7 +178,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     AM_ASSERT(ao);
     AM_ASSERT(ao->init_called);
     AM_ASSERT(cfg);
-    AM_ASSERT(am_ao_prio_is_valid(cfg->prio));
+    AM_ASSERT(am_prio_is_valid(cfg->prio));
     AM_ASSERT(cfg->queue);
     AM_ASSERT(cfg->queue_size > 0);
     AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
@@ -180,13 +188,15 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
         &ao->event_queue, cfg->queue, cfg->queue_size, me->alloc
     );
 
-    ao->prio = cfg->prio;
+    ao->prio = (uint8_t)cfg->prio;
     ao->name = cfg->name;
     ao->task_id = am_task_get_own_id();
 
     me->crit_enter();
 
+    AM_ASSERT(UINT8_MAX == am_prio_to_id_[ao->prio]);
     am_ao_register_unsafe(ao);
+    am_prio_to_id_[ao->prio] = ao->index;
     AM_ATOMIC_FETCH_ADD(&me->aos_count, 1);
 
     AM_ATOMIC_STORE_N(&ao->running, true);
@@ -197,7 +207,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     me->running_ao = ao;
 
     am_event_async_register_with_id(
-        &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->prio.ao
+        &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->index, ao->prio
     );
 
     ao->stop_requested = false;
@@ -216,7 +226,7 @@ void am_ao_notify_unsafe(const struct am_ao* ao) {
     if (AM_TASK_ID_NONE == ao->task_id) {
         return;
     }
-    am_bit_u64_set(&am_ready_aos_, ao->prio.ao);
+    am_bit_u64_set(&am_ready_aos_, ao->prio);
     am_task_notify(ao->task_id);
 }
 
@@ -229,11 +239,16 @@ void am_ao_notify(const struct am_ao* ao) {
     me->crit_exit();
 }
 
+bool am_ao_is_own(const struct am_ao* ao) {
+    return (AM_TASK_ID_MAIN == am_task_get_own_id()) &&
+           (am_ao_state_.running_ao == ao);
+}
+
 int am_ao_get_own_prio(void) {
     AM_ASSERT(AM_TASK_ID_MAIN == am_task_get_own_id());
 
     const struct am_ao_state* me = &am_ao_state_;
     AM_ASSERT(me->running_ao);
-    AM_ASSERT(am_ao_prio_is_valid(me->running_ao->prio));
-    return me->running_ao->prio.ao;
+    AM_ASSERT(am_prio_is_valid(me->running_ao->prio));
+    return me->running_ao->prio;
 }

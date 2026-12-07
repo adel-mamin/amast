@@ -51,6 +51,7 @@
 #include "common/alignment.h"
 #include "common/macros.h"
 #include "common/types.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "event/event_pool.h"
 #include "timer/timer.h"
@@ -247,7 +248,7 @@ int main(int argc, const char* argv[]) {
         &progress.ao,
         &(struct am_ao_cfg){
             .name = "progress",
-            .prio = am_ao_prio_make(AM_PRIO_LOW),
+            .prio = AM_PRIO_LOW,
             .queue = event_queue,
             .queue_size = AM_COUNTOF(event_queue),
         }

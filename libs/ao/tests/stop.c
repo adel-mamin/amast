@@ -72,7 +72,7 @@ static void start_ao(void) {
         &m_test.ao,
         &(struct am_ao_cfg){
             .name = "test",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = m_queue_test,
             .queue_size = AM_COUNTOF(m_queue_test),
         }

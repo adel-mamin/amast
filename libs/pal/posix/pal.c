@@ -312,8 +312,8 @@ int am_task_get_own_id(void) {
 int am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(cfg);
     AM_ASSERT(cfg->entry_fn);
-    AM_ASSERT(cfg->prio >= 0);
-    AM_ASSERT(cfg->prio < AM_TASK_NUM_MAX);
+    AM_ASSERT(cfg->prio >= AM_PRIO_MIN);
+    AM_ASSERT(cfg->prio <= AM_PRIO_MAX);
 
     am_tasks_lock();
 
@@ -356,7 +356,7 @@ int am_task_start(struct am_task_cfg* cfg) {
     int min_prio = sched_get_priority_min(policy);
     int max_prio = sched_get_priority_max(policy);
 
-    int prio_scaled = cfg->prio * (max_prio - min_prio) / (AM_TASK_NUM_MAX - 1);
+    int prio_scaled = cfg->prio * (max_prio - min_prio) / AM_PRIO_MAX;
     int prio = min_prio + prio_scaled;
 
     struct sched_param param = {.sched_priority = prio};

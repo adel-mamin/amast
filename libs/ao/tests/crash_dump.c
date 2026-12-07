@@ -92,7 +92,7 @@ static void test_crash_dump(void) {
         &ctx.ao,
         &(struct am_ao_cfg){
             .name = "crash_dump",
-            .prio = am_ao_prio_make(AM_PRIO_MID),
+            .prio = AM_PRIO_MID,
             .queue = ctx.queue,
             .queue_size = AM_COUNTOF(ctx.queue)
         }

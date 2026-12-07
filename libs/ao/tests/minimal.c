@@ -40,6 +40,13 @@
 #include "pal/pal.h"
 #include "ao/ao.h"
 
+/* Preemptive AOs can share a priority; cooperative AOs cannot. */
+#ifdef AM_TEST_PREEMPTIVE
+#define LOOPBACK_PRIO AM_PRIO_MAX
+#else
+#define LOOPBACK_PRIO AM_PRIO_MIN
+#endif
+
 #define AM_EVT_MIN AM_EVT_USER
 #define AM_EVT_SHUTDOWN (AM_EVT_USER + 1)
 #define AM_EVT_START_TEST (AM_EVT_USER + 2)
@@ -69,7 +76,7 @@ static enum am_rc loopback_proc(
     struct loopback* me = AM_CONTAINER_OF(hsm, struct loopback, hsm);
     switch (event->id) {
     case AM_EVT_MIN:
-        AM_ASSERT(am_ao_get_own_prio() == AM_PRIO_HIGH);
+        AM_ASSERT(am_ao_get_own_prio() == LOOPBACK_PRIO);
         am_ao_post_fifo(&m_loopback_test.ao, event);
         return am_hsm_handled(hsm);
 
@@ -138,12 +145,11 @@ int main(void) {
     am_hsm_init(&m_loopback_test.hsm, loopback_test_init);
     am_ao_init_hsm(&m_loopback_test.ao, &m_loopback_test.hsm);
 
-    /* Distinct AO priorities, but equal PAL task priorities. */
     am_ao_start(
         &m_loopback.ao,
         &(struct am_ao_cfg){
             .name = "loopback",
-            .prio = {.ao = AM_PRIO_HIGH, .task = AM_PRIO_LOW},
+            .prio = LOOPBACK_PRIO,
             .queue = m_queue_loopback,
             .queue_size = AM_COUNTOF(m_queue_loopback),
         }
@@ -153,7 +159,7 @@ int main(void) {
         &m_loopback_test.ao,
         &(struct am_ao_cfg){
             .name = "loopback_test",
-            .prio = {.ao = AM_PRIO_MAX, .task = AM_PRIO_LOW},
+            .prio = AM_PRIO_MAX,
             .queue = m_queue_loopback_test,
             .queue_size = AM_COUNTOF(m_queue_loopback_test),
         }

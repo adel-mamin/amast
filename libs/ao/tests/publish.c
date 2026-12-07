@@ -132,7 +132,7 @@ static void test_publish(void) {
         &me->ao,
         &(struct am_ao_cfg){
             .name = "publish",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = m_queue_publish,
             .queue_size = AM_COUNTOF(m_queue_publish),
         }

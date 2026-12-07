@@ -92,7 +92,7 @@ static void start(
         &me->ao,
         &(struct am_ao_cfg){
             .name = "shared",
-            .prio = am_ao_prio_make(prio),
+            .prio = prio,
             .queue = me->queue,
             .queue_size = AM_COUNTOF(me->queue)
         }
@@ -130,7 +130,7 @@ static void test_publish_shared(void) {
     int nfree = am_event_alloc_get_nfree(&ctx.alloc, 0);
     assert(nfree > 0);
     start(&ctx.peer, &ctx, AM_PRIO_LOW, false);
-    start(&ctx.reader, &ctx, AM_PRIO_HIGH, true);
+    start(&ctx.reader, &ctx, AM_PRIO_LOW, true);
     am_task_start(&(struct am_task_cfg){
         .name = "publisher",
         .prio = AM_PRIO_MID,

@@ -35,6 +35,7 @@
 #include "common/compiler.h"
 #include "common/macros.h"
 #include "common/types.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "event/event_async.h"
 #include "event/event_queue.h"
@@ -59,11 +60,13 @@ bool am_ao_publish_exclude_x(
     struct am_ao_state* me = &am_ao_state_;
     AM_ASSERT(AM_ATOMIC_LOAD_N(&me->init_complete));
 
+    AM_ASSERT(!ao || ao->index < AM_AO_NUM_MAX);
+
     struct am_event_queue_policy policy = {
         .lifo = 0,
         .margin = margin,
         .exclude = (ao != NULL),
-        .exclude_id = ao ? ao->prio.ao : AM_EVENT_PUBLISHER_ID_NONE
+        .exclude_id = ao ? ao->index : AM_EVENT_PUBLISHER_ID_NONE
     };
     return am_event_async_publish(&me->async_hub, event, policy);
 }
@@ -95,7 +98,7 @@ bool am_ao_post_fifo_x(
     struct am_event_queue_policy policy = {.lifo = 0, .margin = margin};
 
     return am_event_async_post(
-        &me->async_hub, /*dest_id=*/ao->prio.ao, event, policy
+        &me->async_hub, /*dest_id=*/ao->index, event, policy
     );
 }
 
@@ -117,7 +120,7 @@ bool am_ao_post_lifo_x(
     struct am_event_queue_policy policy = {.lifo = 1, .margin = margin};
 
     return am_event_async_post(
-        &me->async_hub, /*dest_id=*/ao->prio.ao, event, policy
+        &me->async_hub, /*dest_id=*/ao->index, event, policy
     );
 }
 
@@ -128,28 +131,28 @@ void am_ao_post_lifo(struct am_ao* ao, const struct am_event* event) {
 
 void am_ao_subscribe(const struct am_ao* ao, uint16_t event) {
     AM_ASSERT(ao);
-    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
+    AM_ASSERT(am_prio_is_valid(ao->prio));
     AM_ASSERT(event >= AM_EVT_USER);
 
     struct am_ao_state* me = &am_ao_state_;
-    am_event_async_subscribe(&me->async_hub, ao->prio.ao, event);
+    am_event_async_subscribe(&me->async_hub, ao->index, event);
 }
 
 void am_ao_unsubscribe(const struct am_ao* ao, uint16_t event) {
     AM_ASSERT(ao);
-    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
+    AM_ASSERT(am_prio_is_valid(ao->prio));
     AM_ASSERT(event >= AM_EVT_USER);
 
     struct am_ao_state* me = &am_ao_state_;
-    am_event_async_unsubscribe(&me->async_hub, ao->prio.ao, event);
+    am_event_async_unsubscribe(&me->async_hub, ao->index, event);
 }
 
 void am_ao_unsubscribe_all(const struct am_ao* ao) {
     AM_ASSERT(ao);
-    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
+    AM_ASSERT(am_prio_is_valid(ao->prio));
 
     struct am_ao_state* me = &am_ao_state_;
-    am_event_async_unsubscribe_all(&me->async_hub, ao->prio.ao);
+    am_event_async_unsubscribe_all(&me->async_hub, ao->index);
 }
 
 void am_ao_init(
@@ -196,7 +199,7 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
 void am_ao_register_unsafe(struct am_ao* ao) {
     struct am_ao_state* me = &am_ao_state_;
     AM_ASSERT(ao);
-    AM_ASSERT(am_ao_prio_is_valid(ao->prio));
+    AM_ASSERT(am_prio_is_valid(ao->prio));
     AM_ASSERT(UINT8_MAX == ao->index);
 
     int index = -1;
@@ -204,7 +207,6 @@ void am_ao_register_unsafe(struct am_ao* ao) {
         const struct am_ao* other = me->aos[i];
         if (other) {
             AM_ASSERT(other != ao);
-            AM_ASSERT(other->prio.ao != ao->prio.ao);
         } else if (index < 0) {
             index = i;
         }
@@ -313,12 +315,12 @@ static void timer_event_proc(void* ctx, struct am_timer_event* event) {
 
         AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->init_called));
         AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->running));
-        AM_ASSERT(am_ao_prio_is_valid(ao->prio));
-        AM_ASSERT(ao->prio.ao < AM_EVT_HANDLERS_NUM_MAX);
-        AM_ASSERT(me->async_hub.handlers[ao->prio.ao].ctx == ao);
+        AM_ASSERT(am_prio_is_valid(ao->prio));
+        AM_ASSERT(ao->index < AM_AO_NUM_MAX);
+        AM_ASSERT(me->async_hub.handlers[ao->index].ctx == ao);
 
         bool posted = am_event_async_post_unsafe(
-            &me->async_hub, ao->prio.ao, &event->event, policy
+            &me->async_hub, ao->index, &event->event, policy
         );
         AM_ASSERT(posted);
     } else {
@@ -348,8 +350,7 @@ void am_ao_timer_tick(struct am_timer* timer) {
 void am_ao_stop(struct am_ao* ao) {
     AM_ASSERT(ao);
     AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->running));
-    AM_ASSERT(am_task_get_own_id() == ao->task_id);
-    AM_ASSERT(am_ao_get_own_prio() == ao->prio.ao);
+    AM_ASSERT(am_ao_is_own(ao));
 
     ao->stop_requested = true;
 }

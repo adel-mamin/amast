@@ -88,7 +88,7 @@ static void test_timer_race(bool yield_before_tick) {
         &ctx.ao,
         &(struct am_ao_cfg){
             .name = "timer_race",
-            .prio = am_ao_prio_make(AM_PRIO_MID),
+            .prio = AM_PRIO_MID,
             .queue = ctx.queue,
             .queue_size = AM_COUNTOF(ctx.queue)
         }

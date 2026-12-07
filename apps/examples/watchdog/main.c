@@ -35,6 +35,7 @@
 
 #include "common/macros.h"
 #include "common/types.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "timer/timer.h"
 #include "ao/ao.h"
@@ -185,7 +186,7 @@ int main(void) {
         &watched.ao,
         &(struct am_ao_cfg){
             .name = "watched",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = queue_watched,
             .queue_size = AM_COUNTOF(queue_watched),
         }
@@ -196,7 +197,7 @@ int main(void) {
         &wdt.ao,
         &(struct am_ao_cfg){
             .name = "wdt",
-            .prio = am_ao_prio_make(AM_PRIO_MIN),
+            .prio = AM_PRIO_MIN,
             .queue = queue_wdt,
             .queue_size = AM_COUNTOF(queue_wdt),
         }

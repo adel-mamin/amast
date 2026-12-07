@@ -109,7 +109,7 @@ static void start(
         &me->ao,
         &(struct am_ao_cfg){
             .name = "timer_test",
-            .prio = am_ao_prio_make(prio),
+            .prio = prio,
             .queue = me->queue,
             .queue_size = AM_COUNTOF(me->queue)
         }

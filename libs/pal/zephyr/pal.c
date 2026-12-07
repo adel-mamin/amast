@@ -184,8 +184,8 @@ static struct am_task* am_task_get_hnd(int task_id) {
 int am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(cfg);
     AM_ASSERT(cfg->entry_fn);
-    AM_ASSERT(cfg->prio >= 0);
-    AM_ASSERT(cfg->prio < AM_TASK_NUM_MAX);
+    AM_ASSERT(cfg->prio >= AM_PRIO_MIN);
+    AM_ASSERT(cfg->prio <= AM_PRIO_MAX);
     AM_ASSERT(cfg->stack);
     AM_ASSERT(cfg->stack_size > K_THREAD_STACK_RESERVED);
 
@@ -201,7 +201,7 @@ int am_task_start(struct am_task_cfg* cfg) {
     }
     AM_ASSERT(index >= 0);
 
-    int zephyr_prio = AM_TASK_NUM_MAX - cfg->prio;
+    int zephyr_prio = AM_PRIO_MAX + 1 - cfg->prio;
 
     me->entry_fn = cfg->entry_fn;
     me->arg = cfg->arg;

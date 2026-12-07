@@ -37,6 +37,8 @@
 #include <stdarg.h>
 #include <stdbool.h>
 
+#include "common/prio.h"
+
 /** Maximum number of PAL tasks. */
 #ifndef AM_TASK_NUM_MAX
 #define AM_TASK_NUM_MAX 64
@@ -62,20 +64,6 @@
 
 /** Millisecond timebase. */
 #define AM_TIMEBASE_MS 1
-
-/** Invalid priority. */
-#define AM_PRIO_INVALID ((uint8_t)-1)
-/** The minimum priority level. */
-#define AM_PRIO_MIN 0
-/** The maximum priority level. */
-#define AM_PRIO_MAX (AM_TASK_NUM_MAX - 1)
-
-/** The low priority level. */
-#define AM_PRIO_LOW (AM_PRIO_MAX / 4)
-/** The medium priority level. */
-#define AM_PRIO_MID (AM_PRIO_MAX / 2)
-/** The high priority level. */
-#define AM_PRIO_HIGH ((3 * AM_PRIO_MAX) / 4)
 
 #ifdef __cplusplus
 extern "C" {
@@ -168,7 +156,7 @@ struct am_task_cfg {
      * Must remain valid after the call.
      */
     const char* name;
-    /** Task priority [0, #AM_TASK_NUM_MAX[. */
+    /** Logical task priority in [#AM_PRIO_MIN, #AM_PRIO_MAX]. */
     int prio;
     /** Task stack. */
     void* stack;
@@ -402,7 +390,7 @@ struct am_ticker_cfg {
     void (*tick_cb)(void* ctx);
     /** ticker context */
     void* ctx;
-    /** ticker thread platform specific priority hint (optional) */
+    /** Logical ticker task priority in [#AM_PRIO_MIN, #AM_PRIO_MAX]. */
     int priority_hint;
 };
 

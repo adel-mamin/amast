@@ -34,7 +34,7 @@
 
 #include "common/compiler.h"
 #include "common/macros.h"
-#include "bit/bit.h"
+#include "common/prio.h"
 #include "event_common.h"
 #include "event_async.h"
 #include "event_queue.h"
@@ -133,7 +133,8 @@ void am_event_async_register_with_id(
     struct am_event_async_hub* hub,
     am_event_async_enqueue_fn fn,
     void* ctx,
-    int handler_id
+    int handler_id,
+    int prio
 ) {
     AM_ASSERT(fn);
     AM_ASSERT(handler_id >= 0);
@@ -142,7 +143,24 @@ void am_event_async_register_with_id(
     am_event_crit_enter();
 
     AM_ASSERT(NULL == hub->handlers[handler_id].fn);
+    AM_ASSERT(am_prio_is_valid(prio));
+    AM_ASSERT(hub->handler_count < AM_EVT_HANDLERS_NUM_MAX);
 
+    /* Insert into the publication order. The existing order is preserved
+     * except for the insertion; equal priorities are sorted by ID. */
+    int pos = hub->handler_count;
+    while (pos > 0) {
+        int id = hub->ordered_ids[pos - 1];
+        int other_prio = hub->handler_priorities[id];
+        if (other_prio > prio || (other_prio == prio && id < handler_id)) {
+            break;
+        }
+        hub->ordered_ids[pos] = (uint8_t)id;
+        --pos;
+    }
+    hub->ordered_ids[pos] = (uint8_t)handler_id;
+    ++hub->handler_count;
+    hub->handler_priorities[handler_id] = (uint8_t)prio;
     hub->handlers[handler_id].fn = fn;
     hub->handlers[handler_id].ctx = ctx;
     hub->handler_generations[handler_id]++;
@@ -164,6 +182,15 @@ void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id) {
     }
 
     AM_ASSERT(hub->handlers[handler_id].fn);
+    int pos = 0;
+    while (pos < hub->handler_count && hub->ordered_ids[pos] != handler_id) {
+        ++pos;
+    }
+    AM_ASSERT(pos < hub->handler_count);
+    --hub->handler_count;
+    for (; pos < hub->handler_count; ++pos) {
+        hub->ordered_ids[pos] = hub->ordered_ids[pos + 1];
+    }
     hub->handlers[handler_id].fn = NULL;
     hub->handlers[handler_id].ctx = NULL;
 
@@ -225,7 +252,7 @@ bool am_event_async_publish(
         AM_ASSERT(hub->alloc);
         /*
          * To avoid a potential race condition, if higher priority
-         * event handler (the event handler with larger ID value)
+         * event handler
          * preempts the event publishing and frees the event
          * as processed.
          */
@@ -234,46 +261,40 @@ bool am_event_async_publish(
 
     bool all_published = true;
 
-    /*
-     * The event publishing is done for event handlers
-     * with larger ID value first as they are treated as
-     * higher priority event handlers.
-     */
+    /* Snapshot identities, ordering and generations under the same lock. */
     am_event_crit_enter();
 
     struct am_event_subscription sub = hub->subscriptions[si];
     uint8_t generations[AM_EVT_HANDLERS_NUM_MAX];
+    uint8_t ids[AM_EVT_HANDLERS_NUM_MAX];
+    int count = hub->handler_count;
     memcpy(generations, hub->handler_generations, sizeof(generations));
+    memcpy(ids, hub->ordered_ids, (size_t)count);
 
     am_event_crit_exit();
 
-    for (int i = AM_COUNTOF(sub.list) - 1; i >= 0; --i) {
-        while (sub.list[i]) {
-            int msb = am_bit_u8_msb(sub.list[i]);
-            sub.list[i] &= (uint8_t)~(1U << (unsigned)msb);
-
-            const int ind = (8 * i) + msb;
-            if (policy.exclude && (policy.exclude_id == ind)) {
-                continue;
-            }
-
-            am_event_crit_enter();
-
-            struct am_event_async_handler* handler = &hub->handlers[ind];
-
-            /*
-             * Make sure the handler has not changed while publishing the event.
-             */
-            if (handler->fn &&
-                (hub->handler_generations[ind] == generations[ind])) {
-                bool ok = handler->fn(handler->ctx, event, policy);
-                if (!ok) {
-                    all_published = false;
-                }
-            }
-
-            am_event_crit_exit();
+    for (int i = 0; i < count; ++i) {
+        int id = ids[i];
+        if (!(sub.list[id / 8] & (1U << (unsigned)(id % 8)))) {
+            continue;
         }
+        if (policy.exclude && (policy.exclude_id == id)) {
+            continue;
+        }
+
+        am_event_crit_enter();
+
+        struct am_event_async_handler* handler = &hub->handlers[id];
+
+        /* Make sure the handler has not changed since the snapshot. */
+        if (handler->fn && (hub->handler_generations[id] == generations[id])) {
+            bool ok = handler->fn(handler->ctx, event, policy);
+            if (!ok) {
+                all_published = false;
+            }
+        }
+
+        am_event_crit_exit();
     }
 
     /*

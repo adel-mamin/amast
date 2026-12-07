@@ -137,6 +137,30 @@ static void test_startup_barrier(void) {
 
 static void plain_task(void* arg) { set_value(arg, 1); }
 
+/* Task descriptor capacity does not limit the logical priority range. */
+static void test_priority_range(void) {
+    begin();
+    int low_done = 0;
+    int high_done = 0;
+    int low = am_task_start(&(struct am_task_cfg){
+        .name = "low",
+        .prio = AM_PRIO_MIN,
+        .entry_fn = plain_task,
+        .arg = &low_done
+    });
+    int high = am_task_start(&(struct am_task_cfg){
+        .name = "high",
+        .prio = AM_PRIO_MAX,
+        .entry_fn = plain_task,
+        .arg = &high_done
+    });
+    assert(low != AM_TASK_ID_NONE && low != AM_TASK_ID_MAIN);
+    assert(high != AM_TASK_ID_NONE && high != AM_TASK_ID_MAIN);
+    assert(low != high);
+    am_pal_global_deinit();
+    assert(low_done == 1 && high_done == 1);
+}
+
 static void test_without_barrier(void) {
     begin();
     int done = 0;
@@ -566,6 +590,7 @@ static void test_deadline(void) {
 int main(void) {
     RUN(test_startup_barrier);
     RUN(test_without_barrier);
+    RUN(test_priority_range);
     RUN(test_start_after_barrier);
     RUN(test_notifications);
     RUN(test_notify_during_init);

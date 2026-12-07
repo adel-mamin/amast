@@ -71,7 +71,8 @@ void* am_task_start(struct am_task_cfg* cfg) {
     AM_ASSERT(AM_ALIGNOF_PTR(cfg->stack) >= AM_ALIGNOF(StackType_t));
     AM_ASSERT(cfg->stack_size > 0);
     AM_ASSERT(cfg->entry_fn);
-    AM_ASSERT(cfg->prio >= 0);
+    AM_ASSERT(cfg->prio >= AM_PRIO_MIN);
+    AM_ASSERT(cfg->prio <= AM_PRIO_MAX);
 
     int index = -1;
     struct am_task* task = NULL;

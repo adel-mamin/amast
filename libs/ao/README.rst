@@ -69,17 +69,23 @@ Design Considerations
 
 1. **Priority-Based Scheduling**:
 
-   Each started active object has two priorities in the range ``AM_PRIO_MIN``
-   to ``AM_PRIO_MAX``. The AO priority must be unique and determines cooperative
-   scheduling and publication delivery order. The task priority determines the
-   PAL task priority in preemptive mode and can be shared by multiple active
-   objects. Publication enqueue order does not guarantee execution order in
+   Each started active object has one logical priority in the range
+   ``AM_PRIO_MIN`` to ``AM_PRIO_MAX``. Priorities must be unique in cooperative
+   mode. In preemptive mode, multiple active objects may share a priority,
+   which is passed to the PAL task. Publication delivers in descending
+   priority order, with equal priorities visited in ascending handler ID
+   order. Publication enqueue order does not guarantee execution order in
    preemptive mode.
 
    Registry slots are allocated independently of priority. ``AM_AO_NUM_MAX``
    limits the number of simultaneously started active objects, not their
-   priority values. A priority and registry slot can be reused after the
-   active object has completed termination.
+   priority values. The registry slot is also the asynchronous event handler
+   ID. ``AM_EVT_HANDLERS_NUM_MAX`` must cover the AO count. The shared logical
+   priority range is independent of task and handler capacity. The event hub
+   maintains handler IDs in publication order. The cooperative scheduler
+   maintains its own priority-to-ID mapping for constant-time dispatch.
+   A cooperative priority and registry slot can be reused after termination
+   completes.
 
 2. **Event Queue Management**:
 

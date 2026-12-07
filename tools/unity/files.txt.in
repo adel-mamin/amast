@@ -2,6 +2,7 @@
 @SRC_ROOT@/libs/common/macros.h
 @SRC_ROOT@/libs/common/alignment.h
 @SRC_ROOT@/libs/common/constants.h
+@SRC_ROOT@/libs/common/prio.h
 @SRC_ROOT@/libs/common/types.h
 @SRC_ROOT@/libs/common/throttler.h
 @SRC_ROOT@/libs/common/throttler.c

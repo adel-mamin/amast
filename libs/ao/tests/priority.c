@@ -26,6 +26,8 @@
 
 #include <assert.h>
 #include <stddef.h>
+#include <stdlib.h>
+#include <string.h>
 #include "common/macros.h"
 #include "ao/ao.h"
 #include "pal/pal.h"
@@ -34,8 +36,8 @@
 #error Tests require assert() to be enabled
 #endif
 
-#if AM_AO_NUM_MAX != 2
-#error This test requires exactly two AO registry slots
+#if AM_AO_NUM_MAX != 2 || AM_EVT_HANDLERS_NUM_MAX != 2
+#error This test requires exactly two AO registry and event handler slots
 #endif
 
 enum { EVT_WORK = AM_EVT_USER, EVT_STOP, EVT_PUB_MAX };
@@ -49,6 +51,18 @@ struct test_ao {
 
 static int order[2];
 static int norder;
+static bool expect_duplicate;
+
+/* The duplicate-priority case uses the application's assertion hook.
+ * Do not accept assertion failures from the event hub or shared registry. */
+AM_NORETURN void am_assert_failure(const char* file, int line) {
+    (void)line;
+    size_t len = strlen(file);
+    if (expect_duplicate && len >= 6 && strcmp(file + len - 6, "port.c") == 0) {
+        _Exit(EXIT_SUCCESS);
+    }
+    abort();
+}
 
 static void init(void* arg, const struct am_event* event) {
     (void)event;
@@ -76,17 +90,15 @@ static void start(struct test_ao* me, int prio) {
     am_ao_init(&me->ao, init, handle, NULL, me);
     am_ao_start(
         &me->ao,
-        &(struct am_ao_cfg){
-            .prio = {.ao = (uint8_t)prio, .task = AM_PRIO_LOW},
-            .queue = me->queue,
-            .queue_size = AM_COUNTOF(me->queue)
-        }
+        &(
+            struct am_ao_cfg
+        ){.prio = prio, .queue = me->queue, .queue_size = AM_COUNTOF(me->queue)}
     );
 }
 
 /* With only two registry slots, sparse priorities must still work. Check
  * scheduling, exclusion, slot reuse and reuse of a stopped AO's priority. */
-static void test_priority(void) {
+static void test_priority(bool duplicate) {
     am_pal_global_init(NULL);
     struct am_event_subscription subscriptions[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
     am_ao_global_init(&(struct am_ao_global_cfg){
@@ -104,7 +116,12 @@ static void test_priority(void) {
     struct test_ao low = {0};
     struct test_ao replacement = {0};
     start(&high, AM_PRIO_MAX);
-    start(&low, AM_PRIO_MIN);
+    expect_duplicate = duplicate;
+    start(&low, duplicate ? AM_PRIO_MAX : AM_PRIO_MIN);
+    if (duplicate) {
+        /* If the scheduler accepted the duplicate, the test failed. */
+        exit(EXIT_FAILURE);
+    }
     assert(am_ao_get_count() == 2);
 
     bool dispatched = am_ao_step(); /* Open the startup gate. */
@@ -139,7 +156,9 @@ static void test_priority(void) {
     am_pal_global_deinit();
 }
 
-int main(void) {
-    test_priority();
+int main(int argc, char** argv) {
+    bool duplicate = argc == 2 && strcmp(argv[1], "--duplicate") == 0;
+    assert(argc == 1 || duplicate);
+    test_priority(duplicate);
     return 0;
 }

@@ -36,6 +36,7 @@
 #include "common/macros.h"
 #include "common/types.h"
 #include "common/alignment.h"
+#include "common/prio.h"
 
 #include "event_common.h"
 #include "event_queue.h"
@@ -202,7 +203,7 @@ static void test_event_async_publish_two_succeed_two_fail(void) {
 
         const int handler_id = 0;
         am_event_async_register_with_id(
-            &hub, test_event_enqueue, &queue[0], handler_id
+            &hub, test_event_enqueue, &queue[0], handler_id, /*prio=*/0
         );
 
         am_event_async_subscribe(&hub, handler_id, EVT_TEST);
@@ -215,7 +216,7 @@ static void test_event_async_publish_two_succeed_two_fail(void) {
 
         const int handler_id = 1;
         am_event_async_register_with_id(
-            &hub, test_event_enqueue, &queue[1], handler_id
+            &hub, test_event_enqueue, &queue[1], handler_id, /*prio=*/1
         );
 
         am_event_async_subscribe(&hub, handler_id, EVT_TEST);
@@ -307,7 +308,7 @@ static void test_event_async_publish_one_fail_one_succeeds(void) {
 
         const int handler_id = 0;
         am_event_async_register_with_id(
-            &hub, test_event_enqueue, &queue[0], handler_id
+            &hub, test_event_enqueue, &queue[0], handler_id, /*prio=*/0
         );
 
         am_event_async_subscribe(&hub, handler_id, EVT_TEST);
@@ -320,7 +321,7 @@ static void test_event_async_publish_one_fail_one_succeeds(void) {
 
         const int handler_id = 1;
         am_event_async_register_with_id(
-            &hub, test_event_enqueue, &queue[1], handler_id
+            &hub, test_event_enqueue, &queue[1], handler_id, /*prio=*/1
         );
 
         am_event_async_subscribe(&hub, handler_id, EVT_TEST);
@@ -378,6 +379,218 @@ static void test_event_async_publish_one_fail_one_succeeds(void) {
     AM_ASSERT(rc == AM_RC_OK);
 
     AM_ASSERT(2 == am_event_alloc_get_nfree(&alloc, /*index=*/0));
+}
+
+/* Record enqueue order directly, independently of AO dispatch order. */
+struct test_async_order {
+    int ids[3];
+    int count;
+};
+
+struct test_async_recipient {
+    struct test_async_order* order;
+    int id;
+};
+
+static bool test_async_record(
+    void* ctx, const struct am_event* event, struct am_event_queue_policy policy
+) {
+    (void)policy;
+    struct test_async_recipient* me = ctx;
+    AM_ASSERT(event->id == EVT_TEST);
+    AM_ASSERT(me->order->count < AM_COUNTOF(me->order->ids));
+    me->order->ids[me->order->count++] = me->id;
+    return true;
+}
+
+/* The handler with the lower ID has the higher priority. Verify that
+ * publication uses priority, while posting and exclusion use handler ID. */
+static void test_event_async_priority(void) {
+    struct am_event_async_hub hub;
+    struct am_event_subscription sub[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
+    am_event_async_init(
+        &hub,
+        &(struct am_event_async_cfg){
+            .subscriptions = sub, .subscription_count = AM_COUNTOF(sub)
+        }
+    );
+    struct test_async_order order = {0};
+    struct test_async_recipient high = {.order = &order, .id = 0};
+    struct test_async_recipient low = {.order = &order, .id = 1};
+    struct am_event event = {.id = EVT_TEST};
+    struct am_event_queue_policy policy = {0};
+
+    am_event_async_register_with_id(&hub, test_async_record, &low, 1, 0);
+    am_event_async_register_with_id(
+        &hub, test_async_record, &high, 0, AM_PRIO_MAX
+    );
+    am_event_async_subscribe(&hub, 1, EVT_TEST);
+    am_event_async_subscribe(&hub, 0, EVT_TEST);
+
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 1);
+
+    order.count = 0;
+    policy.exclude = 1;
+    policy.exclude_id = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 1 && order.ids[0] == 1);
+
+    order.count = 0;
+    policy = (struct am_event_queue_policy){0};
+    AM_ASSERT(am_event_async_post(&hub, 0, &event, policy));
+    AM_ASSERT(order.count == 1 && order.ids[0] == 0);
+
+    /* Both IDs and priorities can be reused with different associations. */
+    am_event_async_unregister(&hub, 0);
+    am_event_async_unregister(&hub, 1);
+    am_event_async_register_with_id(&hub, test_async_record, &high, 0, 0);
+    am_event_async_register_with_id(
+        &hub, test_async_record, &low, 1, AM_PRIO_MAX
+    );
+    order.count = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 0); /* Old subscriptions were removed. */
+    am_event_async_subscribe(&hub, 0, EVT_TEST);
+    am_event_async_subscribe(&hub, 1, EVT_TEST);
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[0] == 1 && order.ids[1] == 0);
+    am_event_async_unregister(&hub, 0);
+    am_event_async_unregister(&hub, 1);
+}
+
+/* Equal priorities are allowed. The order is independent of registration
+ * order, including when a handler is removed and registered again. */
+static void test_event_async_equal_priority(void) {
+    struct am_event_async_hub hub;
+    struct am_event_subscription sub[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
+    am_event_async_init(
+        &hub,
+        &(struct am_event_async_cfg){
+            .subscriptions = sub, .subscription_count = AM_COUNTOF(sub)
+        }
+    );
+    struct test_async_order order = {0};
+    struct test_async_recipient first = {.order = &order, .id = 0};
+    struct test_async_recipient second = {.order = &order, .id = 1};
+    struct am_event event = {.id = EVT_TEST};
+    struct am_event_queue_policy policy = {0};
+
+    am_event_async_register_with_id(
+        &hub, test_async_record, &second, 1, AM_PRIO_MIN
+    );
+    am_event_async_register_with_id(
+        &hub, test_async_record, &first, 0, AM_PRIO_MIN
+    );
+    am_event_async_subscribe(&hub, 1, EVT_TEST);
+    am_event_async_subscribe(&hub, 0, EVT_TEST);
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 1);
+
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+    /* A higher priority outranks both equal-priority handlers. */
+    struct test_async_recipient high = {.order = &order, .id = 2};
+    am_event_async_register_with_id(
+        &hub, test_async_record, &high, 2, AM_PRIO_MAX
+    );
+    am_event_async_subscribe(&hub, 2, EVT_TEST);
+    order.count = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(
+        order.count == 3 && order.ids[0] == 2 && order.ids[1] == 0 &&
+        order.ids[2] == 1
+    );
+#endif
+
+    /* Removing a handler must not disturb another handler at its priority. */
+    am_event_async_unregister(&hub, 0);
+    order.count = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+    AM_ASSERT(order.count == 2 && order.ids[0] == 2 && order.ids[1] == 1);
+    am_event_async_unregister(&hub, 2);
+#else
+    AM_ASSERT(order.count == 1 && order.ids[0] == 1);
+#endif
+    am_event_async_register_with_id(
+        &hub, test_async_record, &first, 0, AM_PRIO_MIN
+    );
+    am_event_async_subscribe(&hub, 0, EVT_TEST);
+    order.count = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 1);
+    am_event_async_unregister(&hub, 0);
+    am_event_async_unregister(&hub, 1);
+}
+
+/* Simulate a context switch immediately after the high-priority delivery.
+ * Replace the low-priority subscriber before its turn in the snapshot. */
+static struct am_event_async_hub* async_reuse_hub;
+static struct test_async_recipient* async_replacement;
+static struct test_async_order* async_reuse_order;
+static bool async_locked;
+
+static void test_async_crit_enter(void) {
+    AM_ASSERT(!async_locked);
+    async_locked = true;
+}
+
+static void test_async_crit_exit(void) {
+    AM_ASSERT(async_locked);
+    async_locked = false;
+    if (async_reuse_hub && async_reuse_order->count == 1) {
+        struct am_event_async_hub* hub = async_reuse_hub;
+        async_reuse_hub = NULL;
+        am_event_async_unregister(hub, 1);
+        am_event_async_register_with_id(
+            hub, test_async_record, async_replacement, 1, AM_PRIO_MAX
+        );
+        am_event_async_subscribe(hub, 1, EVT_TEST);
+    }
+}
+
+static void test_event_async_priority_reuse(void) {
+    struct am_event_async_hub hub;
+    struct am_event_subscription sub[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
+    struct test_async_order order = {0};
+    struct test_async_recipient high = {.order = &order, .id = 0};
+    struct test_async_recipient low = {.order = &order, .id = 1};
+    struct test_async_recipient replacement = {.order = &order, .id = 2};
+    struct am_event event = {.id = EVT_TEST};
+    struct am_event_queue_policy policy = {0};
+
+    am_event_async_init(
+        &hub,
+        &(struct am_event_async_cfg){
+            .subscriptions = sub, .subscription_count = AM_COUNTOF(sub)
+        }
+    );
+    am_event_async_register_with_id(
+        &hub, test_async_record, &high, 0, AM_PRIO_MAX
+    );
+    am_event_async_register_with_id(&hub, test_async_record, &low, 1, 0);
+    am_event_async_subscribe(&hub, 0, EVT_TEST);
+    am_event_async_subscribe(&hub, 1, EVT_TEST);
+
+    void (*old_enter)(void) = am_event_crit_enter;
+    void (*old_exit)(void) = am_event_crit_exit;
+    async_reuse_hub = &hub;
+    async_reuse_order = &order;
+    async_replacement = &replacement;
+    am_event_register_crit(test_async_crit_enter, test_async_crit_exit);
+
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(!async_reuse_hub && !async_locked);
+    AM_ASSERT(order.count == 1 && order.ids[0] == 0);
+
+    order.count = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 2);
+    am_event_async_unregister(&hub, 0);
+    am_event_async_unregister(&hub, 1);
+    am_event_register_crit(old_enter, old_exit);
+    async_reuse_order = NULL;
+    async_replacement = NULL;
 }
 
 struct test_event_sync_unregister_ctx {
@@ -627,6 +840,9 @@ int main(void) {
 
     test_event_async_publish_two_succeed_two_fail();
     test_event_async_publish_one_fail_one_succeeds();
+    test_event_async_priority();
+    test_event_async_equal_priority();
+    test_event_async_priority_reuse();
 
     test_event_sync_publish_handler_unregisters_later_handler();
     test_event_sync_publish_handler_unregisters_and_reuses_later_id();

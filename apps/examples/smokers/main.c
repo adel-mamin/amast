@@ -29,12 +29,12 @@
  */
 
 #include <stdlib.h>
-#include <stdint.h>
 #include <string.h>
 
 #include "common/alignment.h"
 #include "common/macros.h"
 #include "common/types.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "event/event_pool.h"
 #include "timer/timer.h"
@@ -409,7 +409,7 @@ int main(void) {
         &agent.ao,
         &(struct am_ao_cfg){
             .name = "agent",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = queue_agent,
             .queue_size = AM_COUNTOF(queue_agent),
         }
@@ -422,7 +422,7 @@ int main(void) {
             &smokers[i].ao,
             &(struct am_ao_cfg){
                 .name = "smoker",
-                .prio = {.ao = (uint8_t)(AM_PRIO_MIN + i), .task = AM_PRIO_LOW},
+                .prio = AM_PRIO_LOW,
                 .queue = queue_smoker[i],
                 .queue_size = AM_COUNTOF(queue_smoker[i]),
             }

@@ -54,30 +54,6 @@ AM_ASSERT_STATIC(AM_AO_NUM_MAX > 0);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_TASK_NUM_MAX);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= AM_EVT_HANDLERS_NUM_MAX);
 AM_ASSERT_STATIC(AM_AO_NUM_MAX <= UINT8_MAX);
-AM_ASSERT_STATIC(AM_PRIO_MAX < AM_EVT_HANDLERS_NUM_MAX);
-AM_ASSERT_STATIC(AM_PRIO_MAX < 64);
-
-/** AO priorities. */
-struct am_ao_prio {
-    /**
-     * Define the priority of active object.
-     * Used by AO library. Valid range [#AM_PRIO_MIN, #AM_PRIO_MAX].
-     * Use #AM_PRIO_INVALID for invalid priority.
-     * Must be unique among started active objects until termination is
-     * complete. Determines cooperative scheduling and publication delivery
-     * order. The larger the value - the higher is the priority.
-     */
-    unsigned ao : 8;
-    /**
-     * Define the priority of the task, which runs active object.
-     * Used by PAL library. Valid range [#AM_PRIO_MIN, #AM_PRIO_MAX].
-     * Use #AM_PRIO_INVALID for invalid priority.
-     * More than one active object may have same task priority.
-     * Only used by preemptive port of active objects.
-     * The larger the value - the higher is the priority.
-     */
-    unsigned task : 8;
-};
 
 /** The active object. */
 struct am_ao {
@@ -92,9 +68,8 @@ struct am_ao {
     const char* name;                  /**< human readable name of AO */
     struct am_event_queue event_queue; /**< event queue */
     uint16_t last_event;               /**< last processed event */
-    /** AO priority */
-    struct am_ao_prio prio;
-    uint8_t index; /**< internal AO registry index */
+    uint8_t prio;  /**< logical priority, immutable while started */
+    uint8_t index; /**< internal AO registry index and event handler ID */
     int task_id;   /**< task handle */
     /**
      * Init event. Can be NULL.
@@ -154,6 +129,9 @@ extern "C" {
  * The @p event is delivered to event queues of all the active objects,
  * which are subscribed to the @p event excluding the specified AO.
  * The @p event is then handled asynchronously by the active objects.
+ * Enqueueing is in descending priority order; equal-priority subscribers
+ * are visited in ascending handler ID (AO registry index) order. This
+ * does not guarantee processing order in preemptive mode.
  *
  * Might be useful, if the AO publishing the @p event does not want
  * the library to route the same event back to this AO.
@@ -201,7 +179,8 @@ extern "C" {
  * @param ao      do not post the event to this active object even
  *                if it is subscribed to the event.
  *                If set to NULL, the API behaves same way as
- *                am_ao_publish_x()
+ *                am_ao_publish_x(). Otherwise the excluded AO must remain
+ *                registered throughout the call.
  * @param margin  the number of free event queue slots to be available in each
  *                subscribed active object after the event is pushed
  *                to their event queues
@@ -243,6 +222,9 @@ void am_ao_publish_exclude(
  * which are subscribed to the @p event including the AO publishing
  * the @p event.
  * The @p event is then handled asynchronously by the active objects.
+ * Enqueueing is in descending priority order; equal-priority subscribers
+ * are visited in ascending handler ID (AO registry index) order. This
+ * does not guarantee processing order in preemptive mode.
  *
  * Application might observe changed order of events after the publishing.
  * This change of order might happen, if the publishing is from low-priority
@@ -526,8 +508,14 @@ struct am_ao_cfg {
      * Can be NULL.
      */
     const char* name;
-    /** Priority */
-    struct am_ao_prio prio;
+    /**
+     * Logical priority in [#AM_PRIO_MIN, #AM_PRIO_MAX].
+     * Higher values determine earlier publication delivery and higher
+     * scheduling priority. In cooperative mode the priority must be
+     * unique among started AOs until termination completes. In preemptive
+     * mode AOs may share a priority, which is passed to the PAL task.
+     */
+    int prio;
     /** The active object's event queue. */
     const struct am_event** queue;
     /** The event queue size [sizeof(struct am_event *)]. */
@@ -548,6 +536,9 @@ struct am_ao_cfg {
  * Start active object.
  *
  * Starts managing the active object as part of application.
+ * In cooperative mode, call from the main PAL task; the priority must
+ * not be in use by another started active object. In preemptive mode,
+ * several active objects may have the same priority.
  *
  * The safest is to start active objects in the order of their priority,
  * beginning from the lowest priority active objects because they tend
@@ -722,36 +713,6 @@ int am_ao_get_count(void);
  * @return the priority level
  */
 int am_ao_get_own_prio(void);
-
-/**
- * Make active object priority.
- *
- * Sets both active object and task priorities to @p prio.
- *
- * @param prio  the priority in range [#AM_PRIO_MIN, #AM_PRIO_MAX]
- * or #AM_PRIO_INVALID
- *
- * @return active object priority
- */
-static inline struct am_ao_prio am_ao_prio_make(int prio) {
-    AM_ASSERT(
-        ((prio >= AM_PRIO_MIN) && (prio <= AM_PRIO_MAX)) ||
-        (prio == AM_PRIO_INVALID)
-    );
-    return (struct am_ao_prio){.ao = (uint8_t)prio, .task = (uint8_t)prio};
-}
-
-/**
- * Check if active object priority is valid.
- *
- * @param prio  the active object priority
- *
- * @retval true   the priority is valid
- * @retval false  the priority is invalid
- */
-static inline bool am_ao_prio_is_valid(struct am_ao_prio prio) {
-    return (prio.ao <= AM_PRIO_MAX) && (prio.task <= AM_PRIO_MAX);
-}
 
 /**
  * Process timer tick and deliver expired timer events.

@@ -30,11 +30,11 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <stdint.h>
 
 #include "common/alignment.h"
 #include "common/macros.h"
 #include "common/types.h"
+#include "common/prio.h"
 #include "event/event_common.h"
 #include "event/event_pool.h"
 #include "timer/timer.h"
@@ -329,7 +329,7 @@ int main(void) {
         &balancer.ao,
         &(struct am_ao_cfg){
             .name = "balancer",
-            .prio = am_ao_prio_make(AM_PRIO_MAX),
+            .prio = AM_PRIO_MAX,
             .queue = queue_balancer,
             .queue_size = AM_COUNTOF(queue_balancer),
         }
@@ -341,7 +341,7 @@ int main(void) {
             &workers[i].ao,
             &(struct am_ao_cfg){
                 .name = "worker",
-                .prio = {.ao = (uint8_t)(AM_PRIO_MIN + i), .task = AM_PRIO_LOW},
+                .prio = AM_PRIO_LOW,
                 .queue = queue_worker[i],
                 .queue_size = AM_COUNTOF(queue_worker[i]),
             }
