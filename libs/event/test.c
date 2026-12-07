@@ -523,6 +523,109 @@ static void test_event_async_equal_priority(void) {
     am_event_async_unregister(&hub, 1);
 }
 
+/* Publish to a few subscribers in a full hub. Verify that clearing the
+ * local subscription mask preserves other subscribers and future publishes,
+ * and that publications with no eligible recipients release dynamic events. */
+static void test_event_async_sparse_subscriptions(void) {
+    struct am_event_alloc alloc;
+    am_event_alloc_init(&alloc);
+    char pool[AM_POOL_BLOCK_SIZEOF(struct am_event)] AM_ALIGNED(AM_ALIGN_MAX);
+    am_event_alloc_add_pool(
+        &alloc, pool, sizeof(pool), sizeof(pool), AM_ALIGNOF(am_event_t)
+    );
+
+    struct am_event_async_hub hub;
+    struct am_event_subscription sub[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
+    am_event_async_init(
+        &hub,
+        &(struct am_event_async_cfg){
+            .alloc = &alloc,
+            .subscriptions = sub,
+            .subscription_count = AM_COUNTOF(sub)
+        }
+    );
+    const int last = AM_EVT_HANDLERS_NUM_MAX - 1;
+    struct test_async_order order = {0};
+    struct test_async_recipient first = {.order = &order, .id = 0};
+    struct test_async_recipient second = {.order = &order, .id = last};
+    struct am_event event = {.id = EVT_TEST};
+    struct am_event_queue_policy policy = {0};
+
+    /* Both subscribers precede all the nonsubscribers in priority order.
+     * Their IDs occupy different mask bytes in a hub with >8 slots. */
+    am_event_async_register_with_id(
+        &hub, test_async_record, &first, 0, AM_PRIO_MAX
+    );
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+    struct test_async_recipient unused = {.order = &order, .id = -1};
+    for (int id = 1; id < last; ++id) {
+        am_event_async_register_with_id(
+            &hub, test_async_record, &unused, id, AM_PRIO_MIN
+        );
+    }
+#endif
+    am_event_async_register_with_id(
+        &hub, test_async_record, &second, last, AM_PRIO_MAX
+    );
+
+    /* No subscribers, even though all handlers are registered. */
+    const struct am_event* dynamic =
+        am_event_allocate(&alloc, EVT_TEST, sizeof(struct am_event));
+    AM_ASSERT(am_event_async_publish(&hub, dynamic, policy));
+    AM_ASSERT(order.count == 0);
+    AM_ASSERT(am_event_alloc_get_nfree(&alloc, 0) == 1);
+
+    am_event_async_subscribe(&hub, 0, EVT_TEST);
+    am_event_async_subscribe(&hub, last, EVT_TEST);
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == last);
+
+    /* Exclude one subscriber without changing its live subscription. */
+    order.count = 0;
+    policy.exclude = 1;
+    policy.exclude_id = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 1 && order.ids[0] == last);
+
+    /* Excluding the only subscriber leaves no eligible recipients. */
+    order.count = 0;
+    am_event_async_unsubscribe(&hub, last, EVT_TEST);
+    dynamic = am_event_allocate(&alloc, EVT_TEST, sizeof(struct am_event));
+    AM_ASSERT(am_event_async_publish(&hub, dynamic, policy));
+    AM_ASSERT(order.count == 0);
+    AM_ASSERT(am_event_alloc_get_nfree(&alloc, 0) == 1);
+
+    policy.exclude = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 1 && order.ids[0] == 0);
+
+    /* An out-of-range exclusion is a no-op, as before. */
+    order.count = 0;
+    policy.exclude = 1;
+    policy.exclude_id = AM_EVT_HANDLERS_NUM_MAX;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 1 && order.ids[0] == 0);
+    order.count = 0;
+    policy.exclude_id = AM_EVENT_PUBLISHER_ID_NONE;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 1 && order.ids[0] == 0);
+
+    /* A low-priority subscriber must still be visited after the gaps. */
+    am_event_async_unregister(&hub, last);
+    am_event_async_register_with_id(
+        &hub, test_async_record, &second, last, AM_PRIO_MIN
+    );
+    am_event_async_subscribe(&hub, last, EVT_TEST);
+    order.count = 0;
+    policy.exclude = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == last);
+
+    for (int id = 0; id < AM_EVT_HANDLERS_NUM_MAX; ++id) {
+        am_event_async_unregister(&hub, id);
+    }
+}
+
 /* Simulate a context switch immediately after the high-priority delivery.
  * Replace the low-priority subscriber before its turn in the snapshot. */
 static struct am_event_async_hub* async_reuse_hub;
@@ -842,6 +945,7 @@ int main(void) {
     test_event_async_publish_one_fail_one_succeeds();
     test_event_async_priority();
     test_event_async_equal_priority();
+    test_event_async_sparse_subscriptions();
     test_event_async_priority_reuse();
 
     test_event_sync_publish_handler_unregisters_later_handler();

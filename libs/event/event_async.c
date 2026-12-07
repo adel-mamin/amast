@@ -273,13 +273,35 @@ bool am_event_async_publish(
 
     am_event_crit_exit();
 
-    for (int i = 0; i < count; ++i) {
+    /* Remove the excluded recipient from the local subscription snapshot. */
+    if (policy.exclude && policy.exclude_id >= 0 &&
+        policy.exclude_id < AM_EVT_HANDLERS_NUM_MAX) {
+        int id = policy.exclude_id;
+        sub.list[id / 8] &= (uint8_t)~(1U << (unsigned)(id % 8));
+    }
+
+    /* Count nonempty bytes to detect when all subscribers have been visited
+     * without counting individual bits or rescanning the subscription list. */
+    int remaining_bytes = 0;
+    for (int i = 0; i < AM_COUNTOF(sub.list); ++i) {
+        if (sub.list[i]) {
+            ++remaining_bytes;
+        }
+    }
+
+    for (int i = 0; i < count && remaining_bytes; ++i) {
         int id = ids[i];
-        if (!(sub.list[id / 8] & (1U << (unsigned)(id % 8)))) {
+        uint8_t* byte = &sub.list[id / 8];
+        unsigned mask = 1U << (unsigned)(id % 8);
+        if (!(*byte & mask)) {
             continue;
         }
-        if (policy.exclude && (policy.exclude_id == id)) {
-            continue;
+
+        /* Consume the subscription even if delivery fails or the handler
+         * has been unregistered or replaced since the snapshot. */
+        *byte &= (uint8_t)~mask;
+        if (!*byte) {
+            --remaining_bytes;
         }
 
         am_event_crit_enter();
