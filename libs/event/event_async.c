@@ -40,8 +40,13 @@
 #include "event_queue.h"
 
 void am_event_async_init(
-    struct am_event_async_hub* hub, const struct am_event_async_cfg* cfg
+    struct am_event_async_hub* hub,
+    const struct am_event_async_cfg* cfg,
+    am_event_async_enqueue_fn fn
 ) {
+    AM_ASSERT(hub);
+    AM_ASSERT(cfg);
+    AM_ASSERT(fn);
     if (cfg->subscription_count || cfg->subscriptions) {
         AM_ASSERT(cfg->subscriptions != 0);
         AM_ASSERT(cfg->subscription_count > 0);
@@ -58,6 +63,12 @@ void am_event_async_init(
     hub->subscription_count = cfg->subscription_count;
 
     hub->alloc = cfg->alloc;
+    hub->enqueue_fn = fn;
+    memset(
+        hub->handler_priorities,
+        AM_PRIO_INVALID,
+        sizeof(hub->handler_priorities)
+    );
 }
 
 bool am_event_async_is_pubsub_enabled(struct am_event_async_hub* hub) {
@@ -79,7 +90,7 @@ void am_event_async_subscribe(
 
     am_event_crit_enter();
 
-    AM_ASSERT(hub->handlers[handler_id].fn);
+    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
     hub->subscriptions[si].list[li] |=
         (uint8_t)(1U << (unsigned)(handler_id % 8));
 
@@ -101,7 +112,7 @@ void am_event_async_unsubscribe(
 
     am_event_crit_enter();
 
-    AM_ASSERT(hub->handlers[handler_id].fn);
+    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
 
     hub->subscriptions[si].list[li] &=
         (uint8_t)~(1U << (unsigned)(handler_id % 8));
@@ -120,7 +131,7 @@ void am_event_async_unsubscribe_all(
 
     am_event_crit_enter();
 
-    AM_ASSERT(hub->handlers[handler_id].fn);
+    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
 
     for (int i = 0; i < hub->subscription_count; ++i) {
         hub->subscriptions[i].list[li] &= (uint8_t)clear_mask;
@@ -130,19 +141,15 @@ void am_event_async_unsubscribe_all(
 }
 
 void am_event_async_register_with_id(
-    struct am_event_async_hub* hub,
-    am_event_async_enqueue_fn fn,
-    void* ctx,
-    int handler_id,
-    int prio
+    struct am_event_async_hub* hub, void* ctx, int handler_id, int prio
 ) {
-    AM_ASSERT(fn);
+    AM_ASSERT(hub->enqueue_fn);
     AM_ASSERT(handler_id >= 0);
     AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
 
     am_event_crit_enter();
 
-    AM_ASSERT(NULL == hub->handlers[handler_id].fn);
+    AM_ASSERT(AM_PRIO_INVALID == hub->handler_priorities[handler_id]);
     AM_ASSERT(am_prio_is_valid(prio));
     AM_ASSERT(hub->handler_count < AM_EVT_HANDLERS_NUM_MAX);
 
@@ -161,8 +168,7 @@ void am_event_async_register_with_id(
     hub->ordered_ids[pos] = (uint8_t)handler_id;
     ++hub->handler_count;
     hub->handler_priorities[handler_id] = (uint8_t)prio;
-    hub->handlers[handler_id].fn = fn;
-    hub->handlers[handler_id].ctx = ctx;
+    hub->contexts[handler_id] = ctx;
     hub->handler_generations[handler_id]++;
 
     am_event_crit_exit();
@@ -174,7 +180,7 @@ void am_event_async_unregister_unsafe(
     AM_ASSERT(handler_id >= 0);
     AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
 
-    AM_ASSERT(hub->handlers[handler_id].fn);
+    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
 
     int h = handler_id / 8;
     unsigned clear_mask = ~(1U << (unsigned)(handler_id % 8));
@@ -192,8 +198,8 @@ void am_event_async_unregister_unsafe(
     for (; pos < hub->handler_count; ++pos) {
         hub->ordered_ids[pos] = hub->ordered_ids[pos + 1];
     }
-    hub->handlers[handler_id].fn = NULL;
-    hub->handlers[handler_id].ctx = NULL;
+    hub->handler_priorities[handler_id] = AM_PRIO_INVALID;
+    hub->contexts[handler_id] = NULL;
 }
 
 void am_event_async_unregister(struct am_event_async_hub* hub, int handler_id) {
@@ -214,9 +220,8 @@ bool am_event_async_post_unsafe(
     AM_ASSERT(event);
     AM_ASSERT(event->id >= AM_EVT_USER);
 
-    struct am_event_async_handler* handler = &hub->handlers[dest_id];
-    AM_ASSERT(handler->fn);
-    bool ok = handler->fn(handler->ctx, event, policy);
+    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[dest_id]);
+    bool ok = hub->enqueue_fn(hub->contexts[dest_id], event, policy);
 
     if (!ok && (event->ref_counter == 0)) {
         am_event_free_unsafe(hub->alloc, event);
@@ -311,11 +316,10 @@ bool am_event_async_publish(
 
         am_event_crit_enter();
 
-        struct am_event_async_handler* handler = &hub->handlers[id];
-
         /* Make sure the handler has not changed since the snapshot. */
-        if (handler->fn && (hub->handler_generations[id] == generations[id])) {
-            bool ok = handler->fn(handler->ctx, event, policy);
+        if (AM_PRIO_INVALID != hub->handler_priorities[id] &&
+            hub->handler_generations[id] == generations[id]) {
+            bool ok = hub->enqueue_fn(hub->contexts[id], event, policy);
             if (!ok) {
                 all_published = false;
             }

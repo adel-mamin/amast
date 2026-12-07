@@ -75,18 +75,18 @@ struct am_event_async_hub {
     struct am_event_subscription* subscriptions;
     struct am_event_alloc* alloc; /**< event allocator */
 
-    /** Asynchronous event handlers. */
-    struct am_event_async_handler {
-        /** Event enqueueing function */
-        am_event_async_enqueue_fn fn;
-        /** Event handler context */
-        void* ctx;
-    } handlers[AM_EVT_HANDLERS_NUM_MAX]; /**< event handlers */
+    /** Common event enqueueing function for all handlers. */
+    am_event_async_enqueue_fn enqueue_fn;
+    /** Event handler contexts. */
+    void* contexts[AM_EVT_HANDLERS_NUM_MAX];
 
     /** User defined pubsub list length. */
     int subscription_count;
 
-    /** Publication priority of each registered handler. */
+    /**
+     * Publication priority of each handler, or #AM_PRIO_INVALID if
+     * unregistered.
+     */
     uint8_t handler_priorities[AM_EVT_HANDLERS_NUM_MAX];
 
     /** Registered IDs, sorted by descending priority, then ascending ID. */
@@ -130,14 +130,20 @@ extern "C" {
  * Initialize asynchronous event module.
  *
  * Must be called before calling any other asynchronous event API.
+ * All handlers in this hub use the same enqueueing function. The function
+ * is called with the event critical section entered and must not enter it.
+ * The hub must not be reinitialized while it is in use.
  *
  * @param hub  asynchronous event hub to initialize
  * @param cfg  asynchronous event module configuration
+ * @param fn   common event enqueueing function (must not be NULL)
  *
  * Thread unsafe.
  */
 void am_event_async_init(
-    struct am_event_async_hub* hub, const struct am_event_async_cfg* cfg
+    struct am_event_async_hub* hub,
+    const struct am_event_async_cfg* cfg,
+    am_event_async_enqueue_fn fn
 );
 
 /**
@@ -215,12 +221,7 @@ void am_event_async_unsubscribe_all(
  * Register event handler with ID.
  *
  * @param hub  asynchronous event hub
- * @param fn   the event handler function.
- *             Called by am_event_async_post() and am_event_async_publish()
- *             inside a critical section.
- *             So, only unsafe (not using critical section)
- *             event handlers are allowed.
- * @param ctx  the event handler function context
+ * @param ctx  the context passed to the hub's enqueueing function (can be NULL)
  * @param handler_id  the event handler ID to register with.
  *                    To be used as a parameter to
  *                    am_event_async_subscribe(),
@@ -233,11 +234,7 @@ void am_event_async_unsubscribe_all(
  *              share a priority; equal priorities are ordered by ascending ID.
  */
 void am_event_async_register_with_id(
-    struct am_event_async_hub* hub,
-    am_event_async_enqueue_fn fn,
-    void* ctx,
-    int handler_id,
-    int prio
+    struct am_event_async_hub* hub, void* ctx, int handler_id, int prio
 );
 
 /**

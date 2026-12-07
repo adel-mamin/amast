@@ -277,10 +277,6 @@ enum am_rc am_event_queue_pop_front_with_cb(
      */
     AM_ASSERT(id == event->id); /* cppcheck-suppress knownArgument */
 
-    if (am_event_is_static(event)) {
-        return AM_RC_OK;
-    }
-
     am_event_free(queue->alloc, event);
 
     return AM_RC_OK;

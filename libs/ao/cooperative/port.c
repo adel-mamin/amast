@@ -88,7 +88,7 @@ static void am_ao_stop_(struct am_ao* ao) {
     am_event_crit_enter();
 
     AM_ASSERT(ao->index < AM_AO_NUM_MAX);
-    AM_ASSERT(me->async_hub.handlers[ao->index].ctx == ao);
+    AM_ASSERT(me->async_hub.contexts[ao->index] == ao);
     am_event_async_unregister_unsafe(&me->async_hub, ao->index);
 
     am_event_queue_flush_unsafe(&ao->event_queue);
@@ -144,7 +144,7 @@ bool am_ao_step(void) {
         int msb = am_bit_u64_msb(&am_ready_aos_);
         int id = am_prio_to_id_[msb];
         AM_ASSERT(id < AM_AO_NUM_MAX);
-        struct am_ao* ao = me->async_hub.handlers[id].ctx;
+        struct am_ao* ao = me->async_hub.contexts[id];
         AM_ASSERT(ao);
         AM_ASSERT(ao->prio == msb);
 
@@ -213,9 +213,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     struct am_ao* previous = am_running_ao_;
     am_running_ao_ = ao;
 
-    am_event_async_register_with_id(
-        &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->index, ao->prio
-    );
+    am_event_async_register_with_id(&me->async_hub, ao, ao->index, ao->prio);
 
     ao->stop_requested = false;
 

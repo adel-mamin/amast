@@ -68,9 +68,7 @@ static void am_ao_task_init(void* param) {
 
     am_event_crit_exit();
 
-    am_event_async_register_with_id(
-        &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->index, ao->prio
-    );
+    am_event_async_register_with_id(&me->async_hub, ao, ao->index, ao->prio);
 
     if (ao->user_init_handler) {
         ao->user_init_handler(ao->ctx, ao->init_event);
@@ -90,7 +88,7 @@ static void am_ao_stop_(struct am_ao* ao) {
     am_event_crit_enter();
 
     AM_ASSERT(ao->index < AM_AO_NUM_MAX);
-    AM_ASSERT(me->async_hub.handlers[ao->index].ctx == ao);
+    AM_ASSERT(me->async_hub.contexts[ao->index] == ao);
     am_event_async_unregister_unsafe(&me->async_hub, ao->index);
 
     am_event_queue_flush_unsafe(&ao->event_queue);
@@ -214,7 +212,7 @@ int am_ao_get_own_prio(void) {
     am_event_crit_enter();
 
     for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
-        struct am_ao* ao = me->async_hub.handlers[i].ctx;
+        struct am_ao* ao = me->async_hub.contexts[i];
         if (ao && AM_ATOMIC_LOAD_N(&ao->task_id) == task_id) {
             prio = ao->prio;
             break;

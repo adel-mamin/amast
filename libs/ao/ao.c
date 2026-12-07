@@ -187,7 +187,9 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
 
     am_event_register_crit(cfg->crit_enter, cfg->crit_exit);
 
-    am_event_async_init(&me->async_hub, &cfg->async);
+    am_event_async_init(
+        &me->async_hub, &cfg->async, am_ao_event_enqueue_unsafe
+    );
 }
 
 void am_ao_register_unsafe(struct am_ao* ao) {
@@ -198,7 +200,7 @@ void am_ao_register_unsafe(struct am_ao* ao) {
 
     int index = -1;
     for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
-        const struct am_ao* other = me->async_hub.handlers[i].ctx;
+        const struct am_ao* other = me->async_hub.contexts[i];
         if (other) {
             AM_ASSERT(other != ao);
         } else if (index < 0) {
@@ -207,8 +209,8 @@ void am_ao_register_unsafe(struct am_ao* ao) {
     }
     AM_ASSERT(index >= 0);
     ao->index = (uint8_t)index;
-    AM_ASSERT(!me->async_hub.handlers[index].fn);
-    me->async_hub.handlers[index].ctx = ao;
+    AM_ASSERT(AM_PRIO_INVALID == me->async_hub.handler_priorities[index]);
+    me->async_hub.contexts[index] = ao;
 }
 
 void am_ao_global_deinit(void) { AM_ASSERT(0 == am_ao_get_count()); }
@@ -227,7 +229,7 @@ void am_ao_crash_dump_event_queues_unsafe(int num, log_fn log) {
 
     struct am_ao_state* me = &am_ao_state_;
     for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
-        struct am_ao* ao = me->async_hub.handlers[i].ctx;
+        struct am_ao* ao = me->async_hub.contexts[i];
         if (!ao) {
             continue;
         }
@@ -260,7 +262,7 @@ void am_ao_log_last_events(void (*log)(const char* name, uint16_t event)) {
 
     struct am_ao_state* me = &am_ao_state_;
     for (int i = 0; i < AM_AO_NUM_MAX; ++i) {
-        struct am_ao* ao = me->async_hub.handlers[i].ctx;
+        struct am_ao* ao = me->async_hub.contexts[i];
         if (!ao) {
             continue;
         }
@@ -303,7 +305,7 @@ static void timer_event_proc(void* ctx, struct am_timer_event* event) {
         AM_ASSERT(AM_ATOMIC_LOAD_N(&ao->running));
         AM_ASSERT(am_prio_is_valid(ao->prio));
         AM_ASSERT(ao->index < AM_AO_NUM_MAX);
-        AM_ASSERT(me->async_hub.handlers[ao->index].ctx == ao);
+        AM_ASSERT(me->async_hub.contexts[ao->index] == ao);
 
         bool posted = am_event_async_post_unsafe(
             &me->async_hub, ao->index, &event->event, policy

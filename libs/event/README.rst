@@ -99,11 +99,12 @@ The Event module integrates seamlessly with event-driven systems and RTOS. Key
 integration points include:
 
 - **Initialization**: Use ``am_event_async_init`` to configure the async event
-  system and ``am_event_alloc_add_pool`` to add memory pools. Register handlers
-  with ``am_event_async_register_with_id`` using a unique ID and a publication
-  priority. IDs index subscriptions and direct posting; priorities determine
-  descending publication order. Equal priorities are permitted, with ascending
-  handler ID as the tie-breaker. ``AM_EVT_HANDLERS_NUM_MAX`` and
+  system with a common enqueueing callback and ``am_event_alloc_add_pool`` to
+  add memory pools. Register handlers with ``am_event_async_register_with_id``
+  using a context, a unique ID and a publication priority. IDs index
+  subscriptions and direct posting; priorities determine descending publication
+  order. Equal priorities are permitted, with ascending handler ID as the
+  tie-breaker. ``AM_EVT_HANDLERS_NUM_MAX`` and
   ``AM_PRIO_MAX`` configure the ID capacity and priority range independently.
   The logical priority range is defined in ``common/prio.h`` and shared with
   the AO and PAL modules.
