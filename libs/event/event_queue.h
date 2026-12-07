@@ -48,9 +48,6 @@ struct am_event_queue {
     const struct am_event** events; /**< event queue */
 
     struct am_event_alloc* alloc; /**< the event allocator */
-
-    /** safety net to catch missing am_event_queue_init() call */
-    bool init_called;
 };
 
 /** Event queue handling policy. */
@@ -322,9 +319,12 @@ enum am_rc am_event_queue_pop_front_with_cb(
 );
 
 /**
- * Check if initialization was called for event queue.
+ * Check if event queue is initialized.
  *
- * Thread safe.
+ * The queue must be zero-initialized or previously initialized by
+ * am_event_queue_init(). Returns false after am_event_queue_deinit().
+ *
+ * Thread safe, except during initialization or deinitialization.
  *
  * @param queue  the event queue
  *

@@ -53,7 +53,6 @@ void am_event_queue_init(
     queue->events = events;
     queue->capacity = nevents;
     queue->nfree = queue->nfree_min = queue->capacity;
-    queue->init_called = true;
     queue->alloc = alloc;
 }
 
@@ -64,18 +63,18 @@ void am_event_queue_deinit(struct am_event_queue* queue) {
 }
 
 bool am_event_queue_is_valid(const struct am_event_queue* queue) {
-    return queue->init_called;
+    return queue->events != NULL;
 }
 
 bool am_event_queue_is_empty_unsafe(const struct am_event_queue* queue) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
     return queue->nfree == queue->capacity;
 }
 
 bool am_event_queue_is_empty(const struct am_event_queue* queue) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
 
     am_event_crit_enter();
     bool empty = am_event_queue_is_empty_unsafe(queue);
@@ -86,13 +85,13 @@ bool am_event_queue_is_empty(const struct am_event_queue* queue) {
 
 int am_event_queue_get_nbusy_unsafe(const struct am_event_queue* queue) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
     return queue->capacity - queue->nfree;
 }
 
 int am_event_queue_get_capacity(const struct am_event_queue* queue) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
     return queue->capacity;
 }
 
@@ -111,7 +110,7 @@ static const struct am_event* am_event_queue_pop_front_unsafe(
     struct am_event_queue* queue
 ) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
 
     if (am_event_queue_is_empty_unsafe(queue)) {
         return NULL;
@@ -129,7 +128,7 @@ static const struct am_event* am_event_queue_pop_front(
     struct am_event_queue* queue
 ) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
 
     am_event_crit_enter();
     const struct am_event* event = am_event_queue_pop_front_unsafe(queue);
@@ -140,7 +139,7 @@ static const struct am_event* am_event_queue_pop_front(
 
 int am_event_queue_get_nfree_min(const struct am_event_queue* queue) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
 
     am_event_crit_enter();
     int min = queue->nfree_min;
@@ -180,12 +179,13 @@ enum am_rc am_event_queue_try_push_unsafe(
     struct am_event_queue_policy policy
 ) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
     AM_ASSERT(event);
     AM_ASSERT(policy.margin >= 0);
     AM_ASSERT(policy.margin < queue->capacity);
 
-    if (!am_event_is_static(event)) {
+    bool dynamic = !am_event_is_static(event);
+    if (dynamic) {
         /*
          * Check if event is valid.
          * If the below assert hits, then the reason is likely
@@ -205,7 +205,7 @@ enum am_rc am_event_queue_try_push_unsafe(
     }
     AM_ASSERT(queue->nfree > 0);
 
-    if (!am_event_is_static(e)) {
+    if (dynamic) {
         AM_ASSERT(e->ref_counter < AM_EVENT_REF_COUNTER_MAX);
         ++e->ref_counter;
     }
@@ -236,12 +236,6 @@ enum am_rc am_event_queue_push_unsafe(
     const struct am_event* event,
     struct am_event_queue_policy policy
 ) {
-    AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
-    AM_ASSERT(event);
-    AM_ASSERT(policy.margin >= 0);
-    AM_ASSERT(policy.margin < queue->capacity);
-
     enum am_rc rc = am_event_queue_try_push_unsafe(queue, event, policy);
 
     if (AM_RC_ERR == rc) {
@@ -307,7 +301,7 @@ const struct am_event* am_event_queue_peek_unsafe(
     const struct am_event_queue* queue, int index
 ) {
     AM_ASSERT(queue);
-    AM_ASSERT(queue->init_called);
+    AM_ASSERT(queue->events);
     AM_ASSERT(index >= 0);
 
     if (index >= am_event_queue_get_nbusy_unsafe(queue)) {

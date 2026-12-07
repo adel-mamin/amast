@@ -185,13 +185,9 @@ void am_ao_global_init(const struct am_ao_global_cfg* cfg) {
 
     AM_ATOMIC_STORE_N(&me->init_complete, false);
 
-    me->crit_enter = cfg->crit_enter;
-    me->crit_exit = cfg->crit_exit;
     me->on_idle = cfg->on_idle;
 
-    me->alloc = cfg->async.alloc;
-
-    am_event_register_crit(me->crit_enter, me->crit_exit);
+    am_event_register_crit(cfg->crit_enter, cfg->crit_exit);
 
     am_event_async_init(&me->async_hub, &cfg->async);
 }
@@ -339,10 +335,8 @@ void am_ao_timer_tick(struct am_timer* timer) {
     AM_ASSERT(timer);
     AM_ASSERT(timer->init_called);
 
-    const struct am_ao_state* me = &am_ao_state_;
-
-    AM_ASSERT(timer->cfg.crit_enter == me->crit_enter);
-    AM_ASSERT(timer->cfg.crit_exit == me->crit_exit);
+    AM_ASSERT(timer->cfg.crit_enter == am_event_crit_enter);
+    AM_ASSERT(timer->cfg.crit_exit == am_event_crit_exit);
 
     am_timer_tick(timer, timer_event_proc, timer);
 }

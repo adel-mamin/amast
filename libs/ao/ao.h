@@ -572,6 +572,9 @@ void am_ao_stop(struct am_ao* ao);
 /**
  * Active object library state initialization.
  *
+ * Do not change the event library critical section callbacks while the
+ * active object library is operational.
+ *
  * @param cfg  active object library configuration
  *             The active object library makes an internal copy of
  *             the configuration. Must be not NULL.

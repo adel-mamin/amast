@@ -399,7 +399,10 @@ int am_event_get_ref_cnt(
 );
 
 /**
- * Register critical section APIs
+ * Register critical section APIs.
+ *
+ * Call only when no event or active object library operations are in progress.
+ * Do not change the callbacks while the active object library is operational.
  *
  * @param crit_enter  Enter critical section.
  * @param crit_exit   Exit critical section.

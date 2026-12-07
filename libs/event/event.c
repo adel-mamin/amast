@@ -114,13 +114,14 @@ struct am_event* am_event_allocate(
     return event;
 }
 
-void am_event_free_unsafe(
+bool am_event_is_static(const struct am_event* event) {
+    AM_ASSERT(event);
+    return event->pool_index_plus_one == 0;
+}
+
+static void am_event_free_dynamic_unsafe(
     struct am_event_alloc* alloc, const struct am_event* event
 ) {
-    if (am_event_is_static(event)) {
-        return; /* the event is statically allocated */
-    }
-
     AM_ASSERT(alloc);
 
     struct am_event* e = AM_CAST(struct am_event*, event);
@@ -140,11 +141,22 @@ void am_event_free_unsafe(
     am_onesize_free(&alloc->pools[e->pool_index_plus_one - 1], e);
 }
 
+void am_event_free_unsafe(
+    struct am_event_alloc* alloc, const struct am_event* event
+) {
+    if (am_event_is_static(event)) {
+        return;
+    }
+    am_event_free_dynamic_unsafe(alloc, event);
+}
+
 void am_event_free(struct am_event_alloc* alloc, const struct am_event* event) {
-    AM_ASSERT(event);
+    if (am_event_is_static(event)) {
+        return;
+    }
 
     am_event_crit_enter();
-    am_event_free_unsafe(alloc, event);
+    am_event_free_dynamic_unsafe(alloc, event);
     am_event_crit_exit();
 }
 
@@ -189,12 +201,6 @@ struct am_event* am_event_dup(
     AM_ASSERT(dup);
 
     return dup;
-}
-
-bool am_event_is_static(const struct am_event* event) {
-    AM_ASSERT(event);
-
-    return (0 == (event->pool_index_plus_one & AM_EVENT_POOL_INDEX_MASK));
 }
 
 void am_event_inc_ref_cnt(const struct am_event* event) {

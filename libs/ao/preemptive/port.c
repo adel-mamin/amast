@@ -61,12 +61,12 @@ static void am_ao_task_init(void* param) {
     struct am_ao_state* me = &am_ao_state_;
     int task_id = am_task_get_own_id();
 
-    me->crit_enter();
+    am_event_crit_enter();
 
     AM_ATOMIC_STORE_N(&ao->task_id, task_id);
     AM_ATOMIC_STORE_N(&ao->running, true);
 
-    me->crit_exit();
+    am_event_crit_exit();
 
     am_event_async_register_with_id(
         &me->async_hub, am_ao_event_enqueue_unsafe, ao, ao->index, ao->prio
@@ -89,7 +89,7 @@ static void am_ao_stop_(struct am_ao* ao) {
 
     am_event_async_unregister(&me->async_hub, ao->index);
 
-    me->crit_enter();
+    am_event_crit_enter();
 
     am_event_queue_flush_unsafe(&ao->event_queue);
     am_event_queue_deinit(&ao->event_queue);
@@ -103,7 +103,7 @@ static void am_ao_stop_(struct am_ao* ao) {
         am_task_notify(/*task_id=*/AM_TASK_ID_MAIN);
     }
 
-    me->crit_exit();
+    am_event_crit_exit();
 }
 
 static void am_ao_task(void* param) {
@@ -112,14 +112,15 @@ static void am_ao_task(void* param) {
     struct am_ao* ao = param;
 
     while (AM_LIKELY(!ao->stop_requested)) {
-        while (am_event_queue_is_empty(&ao->event_queue)) {
-            am_task_wait(ao->task_id);
-        }
-
         enum am_rc rc = am_event_queue_pop_front_with_cb(
             &ao->event_queue, am_ao_handle, ao
         );
-        AM_ASSERT(AM_RC_OK == rc);
+        if (AM_RC_ERR == rc) {
+            /* Notifications remain pending until consumed by the wait. */
+            am_task_wait(ao->task_id);
+        } else {
+            AM_ASSERT(AM_RC_OK == rc);
+        }
     }
 
     am_ao_stop_(ao);
@@ -135,9 +136,9 @@ void am_ao_run(void) {
     }
 
     for (;;) {
-        me->crit_enter();
+        am_event_crit_enter();
         bool stopped = (0 == AM_ATOMIC_LOAD_N(&me->aos_count));
-        me->crit_exit();
+        am_event_crit_exit();
 
         if (stopped) {
             break;
@@ -157,7 +158,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     struct am_ao_state* me = &am_ao_state_;
     am_event_queue_init(
-        &ao->event_queue, cfg->queue, cfg->queue_size, me->alloc
+        &ao->event_queue, cfg->queue, cfg->queue_size, me->async_hub.alloc
     );
 
     ao->prio = (uint8_t)cfg->prio;
@@ -166,13 +167,13 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     ao->stop_requested = false;
     AM_ATOMIC_STORE_N(&ao->task_id, AM_TASK_ID_NONE);
 
-    me->crit_enter();
+    am_event_crit_enter();
 
     am_ao_register_unsafe(ao);
 
     AM_ATOMIC_FETCH_ADD(&me->aos_count, 1);
 
-    me->crit_exit();
+    am_event_crit_exit();
 
     (void)am_task_start(&(struct am_task_cfg){
         .name = cfg->name,
@@ -186,7 +187,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
     });
 }
 
-void am_ao_notify(const struct am_ao* ao) {
+void am_ao_notify_unsafe(const struct am_ao* ao) {
     AM_ASSERT(ao);
     int task_id = AM_ATOMIC_LOAD_N(&ao->task_id);
     if (AM_TASK_ID_NONE == task_id) {
@@ -194,8 +195,6 @@ void am_ao_notify(const struct am_ao* ao) {
     }
     am_task_notify(task_id);
 }
-
-void am_ao_notify_unsafe(const struct am_ao* ao) { am_ao_notify(ao); }
 
 bool am_ao_is_own(const struct am_ao* ao) {
     int id = am_task_get_own_id();
@@ -210,7 +209,7 @@ int am_ao_get_own_prio(void) {
     struct am_ao_state* me = &am_ao_state_;
     int prio = AM_PRIO_INVALID;
 
-    me->crit_enter();
+    am_event_crit_enter();
 
     for (int i = 0; i < AM_COUNTOF(me->aos); ++i) {
         struct am_ao* ao = me->aos[i];
@@ -220,7 +219,7 @@ int am_ao_get_own_prio(void) {
         }
     }
 
-    me->crit_exit();
+    am_event_crit_exit();
 
     AM_ASSERT(AM_PRIO_INVALID != prio);
     return prio;

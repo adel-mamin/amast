@@ -82,7 +82,7 @@ static void am_ao_stop_(struct am_ao* ao) {
 
     am_event_async_unregister(&me->async_hub, ao->index);
 
-    me->crit_enter();
+    am_event_crit_enter();
 
     am_event_queue_flush_unsafe(&ao->event_queue);
     am_event_queue_deinit(&ao->event_queue);
@@ -97,7 +97,7 @@ static void am_ao_stop_(struct am_ao* ao) {
 
     AM_ATOMIC_FETCH_ADD(&me->aos_count, -1);
 
-    me->crit_exit();
+    am_event_crit_exit();
 }
 
 static void am_ao_init_wait(void) {
@@ -118,19 +118,19 @@ bool am_ao_step(void) {
 
     bool dispatched = false;
     do {
-        me->crit_enter();
+        am_event_crit_enter();
 
         if (am_bit_u64_is_empty(&am_ready_aos_)) {
             AM_ASSERT(!dispatched);
             if (me->on_idle) {
                 /*
-                 * We intentionally do not call me->crit_exit() before
+                 * We intentionally do not call am_event_crit_exit() before
                  * calling me->on_idle() callback here to let
                  * the callback to enter low power mode, if needed.
                  */
                 me->on_idle();
             }
-            me->crit_exit();
+            am_event_crit_exit();
             break;
         }
 
@@ -143,11 +143,11 @@ bool am_ao_step(void) {
 
         if (am_event_queue_is_empty_unsafe(&ao->event_queue)) {
             am_bit_u64_clear(&am_ready_aos_, ao->prio);
-            me->crit_exit();
+            am_event_crit_exit();
             continue;
         }
 
-        me->crit_exit();
+        am_event_crit_exit();
 
         enum am_rc rc = am_event_queue_pop_front_with_cb(
             &ao->event_queue, am_ao_handle, ao
@@ -185,14 +185,14 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     struct am_ao_state* me = &am_ao_state_;
     am_event_queue_init(
-        &ao->event_queue, cfg->queue, cfg->queue_size, me->alloc
+        &ao->event_queue, cfg->queue, cfg->queue_size, me->async_hub.alloc
     );
 
     ao->prio = (uint8_t)cfg->prio;
     ao->name = cfg->name;
     ao->task_id = am_task_get_own_id();
 
-    me->crit_enter();
+    am_event_crit_enter();
 
     AM_ASSERT(UINT8_MAX == am_prio_to_id_[ao->prio]);
     am_ao_register_unsafe(ao);
@@ -201,7 +201,7 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg) {
 
     AM_ATOMIC_STORE_N(&ao->running, true);
 
-    me->crit_exit();
+    am_event_crit_exit();
 
     struct am_ao* previous = me->running_ao;
     me->running_ao = ao;
@@ -228,15 +228,6 @@ void am_ao_notify_unsafe(const struct am_ao* ao) {
     }
     am_bit_u64_set(&am_ready_aos_, ao->prio);
     am_task_notify(ao->task_id);
-}
-
-void am_ao_notify(const struct am_ao* ao) {
-    AM_ASSERT(ao);
-
-    struct am_ao_state* me = &am_ao_state_;
-    me->crit_enter();
-    am_ao_notify_unsafe(ao);
-    me->crit_exit();
 }
 
 bool am_ao_is_own(const struct am_ao* ao) {

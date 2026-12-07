@@ -46,11 +46,6 @@ struct am_ao_state {
     /** User callback on idle state, when no AO is running. */
     void (*on_idle)(void);
 
-    /** Enter critical section. */
-    void (*crit_enter)(void);
-    /** Exit critical section. */
-    void (*crit_exit)(void);
-
     /**
      * The currently running AO.
      * Only valid for cooperative AO builds.
@@ -60,9 +55,6 @@ struct am_ao_state {
 
     /** Asynchronous events hub */
     struct am_event_async_hub async_hub;
-
-    /** Event memory allocator */
-    struct am_event_alloc* alloc;
 
     /** All active objects have finished their initialization. */
     bool init_complete;
@@ -91,15 +83,6 @@ void am_ao_unregister_unsafe(struct am_ao* ao);
  * Implemented by the scheduler port.
  */
 bool am_ao_is_own(const struct am_ao* ao);
-
-/**
- * Notify active object about availability of new event(s).
- *
- * Thread safe.
- *
- * @param ao  the active object to notify
- */
-void am_ao_notify(const struct am_ao* ao);
 
 /**
  * Notify active object about availability of new event(s).

@@ -100,11 +100,15 @@ static void test_am_event_queue(const int capacity, const int rdwr_num) {
 
     const struct am_event* pool[capacity];
 
-    struct am_event_queue q;
+    struct am_event_queue q = {0};
+    AM_ASSERT(!am_event_queue_is_valid(&q));
     am_event_queue_init(&q, pool, capacity, &alloc);
+    AM_ASSERT(am_event_queue_is_valid(&q));
     AM_ASSERT(am_event_queue_is_empty(&q));
 
     if (!rdwr_num) {
+        am_event_queue_deinit(&q);
+        AM_ASSERT(!am_event_queue_is_valid(&q));
         return;
     }
     AM_ASSERT(rdwr_num > 0);
@@ -149,6 +153,8 @@ static void test_am_event_queue(const int capacity, const int rdwr_num) {
 
     AM_ASSERT(am_event_queue_get_nbusy_unsafe(&q) == 0);
     AM_ASSERT(am_event_queue_is_empty(&q));
+    am_event_queue_deinit(&q);
+    AM_ASSERT(!am_event_queue_is_valid(&q));
 }
 
 enum {
@@ -632,10 +638,12 @@ static struct am_event_async_hub* async_reuse_hub;
 static struct test_async_recipient* async_replacement;
 static struct test_async_order* async_reuse_order;
 static bool async_locked;
+static int async_lock_count;
 
 static void test_async_crit_enter(void) {
     AM_ASSERT(!async_locked);
     async_locked = true;
+    ++async_lock_count;
 }
 
 static void test_async_crit_exit(void) {
@@ -687,8 +695,16 @@ static void test_event_async_priority_reuse(void) {
     AM_ASSERT(order.count == 1 && order.ids[0] == 0);
 
     order.count = 0;
+    async_lock_count = 0;
     AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    /* One snapshot and two deliveries; no static event release lock. */
+    AM_ASSERT(async_lock_count == 3);
     AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 2);
+
+    /* Freeing a static event directly must not acquire the lock either. */
+    async_lock_count = 0;
+    am_event_free(NULL, &event);
+    AM_ASSERT(async_lock_count == 0);
     am_event_async_unregister(&hub, 0);
     am_event_async_unregister(&hub, 1);
     am_event_register_crit(old_enter, old_exit);
