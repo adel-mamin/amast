@@ -69,6 +69,9 @@ typedef bool (*am_event_async_enqueue_fn)(
 AM_ASSERT_STATIC(AM_EVT_HANDLERS_NUM_MAX > 0);
 AM_ASSERT_STATIC(AM_EVT_HANDLERS_NUM_MAX <= UINT8_MAX);
 
+/** Permanently retired event handler priority. */
+#define AM_EVENT_ASYNC_RETIRED ((uint8_t)(UINT8_MAX - 1U))
+
 /** Asynchronous event hub. */
 struct am_event_async_hub {
     /** User defined pubsub list. */
@@ -84,8 +87,8 @@ struct am_event_async_hub {
     int subscription_count;
 
     /**
-     * Publication priority of each handler, or #AM_PRIO_INVALID if
-     * unregistered.
+     * Publication priority of each registered handler. #AM_PRIO_INVALID
+     * denotes an unused ID; #AM_EVENT_ASYNC_RETIRED denotes a retired ID.
      */
     uint8_t handler_priorities[AM_EVT_HANDLERS_NUM_MAX];
 
@@ -94,9 +97,6 @@ struct am_event_async_hub {
 
     /** Number of entries in ordered_ids. */
     uint8_t handler_count;
-
-    /** Handler generations. */
-    uint8_t handler_generations[AM_EVT_HANDLERS_NUM_MAX];
 };
 
 /** Asynchronous event hub configuration */
@@ -132,7 +132,8 @@ extern "C" {
  * Must be called before calling any other asynchronous event API.
  * All handlers in this hub use the same enqueueing function. The function
  * is called with the event critical section entered and must not enter it.
- * The hub must not be reinitialized while it is in use.
+ * Initialization resets all handler IDs. The hub must not be reinitialized
+ * while any hub operation is in progress.
  *
  * @param hub  asynchronous event hub to initialize
  * @param cfg  asynchronous event module configuration
@@ -220,6 +221,9 @@ void am_event_async_unsubscribe_all(
 /**
  * Register event handler with ID.
  *
+ * Each ID may be registered only once per hub initialization. Registering
+ * an already registered or retired ID results in an assertion failure.
+ *
  * @param hub  asynchronous event hub
  * @param ctx  the context passed to the hub's enqueueing function (can be NULL)
  * @param handler_id  the event handler ID to register with.
@@ -241,7 +245,8 @@ void am_event_async_register_with_id(
  * Unregister event handler by ID.
  *
  * The event handler must be registered with am_event_async_register_with_id()
- * prior to calling this function.
+ * prior to calling this function. The ID is permanently retired until
+ * the hub is reinitialized.
  *
  * @param hub         asynchronous event hub
  * @param handler_id  the ID of event handler to unregister.
@@ -313,12 +318,10 @@ bool am_event_async_post_unsafe(
  * event ID carried by @p event, in descending publication priority order.
  * Handlers of equal priority are visited in ascending handler ID order.
  *
- * Subscribers, priorities and handler generations are captured together
- * at the beginning of publication. A handler unregistered or replaced
- * during publication is skipped. Subscriptions changed after the snapshot
- * do not affect that publication. Each delivery uses a separate critical
- * section. A handler ID must not be registered 256 times while an earlier
- * publication targeting it is still in progress (generation wraparound).
+ * Subscribers and publication order are captured together at the beginning
+ * of publication. A handler unregistered during publication is skipped.
+ * New registrations and subscription changes after the snapshot do not
+ * affect that publication. Each delivery uses a separate critical section.
  *
  * @param hub           asynchronous event hub
  * @param event         input event

@@ -94,7 +94,7 @@ static void am_event_async_update_subscription(
 
     am_event_crit_enter();
 
-    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
+    AM_ASSERT(am_prio_is_valid(hub->handler_priorities[handler_id]));
     if (subscribe) {
         hub->subscriptions[si].list[li] |= mask;
     } else {
@@ -136,7 +136,7 @@ void am_event_async_unsubscribe_all(
 
     am_event_crit_enter();
 
-    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
+    AM_ASSERT(am_prio_is_valid(hub->handler_priorities[handler_id]));
 
     unsubscribe_all_unsafe(hub, (unsigned)handler_id);
 
@@ -172,7 +172,6 @@ void am_event_async_register_with_id(
     ++hub->handler_count;
     hub->handler_priorities[handler_id] = (uint8_t)prio;
     hub->contexts[handler_id] = ctx;
-    hub->handler_generations[handler_id]++;
 
     am_event_crit_exit();
 }
@@ -183,7 +182,7 @@ void am_event_async_unregister_unsafe(
     AM_ASSERT(handler_id >= 0);
     AM_ASSERT(handler_id < AM_EVT_HANDLERS_NUM_MAX);
 
-    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[handler_id]);
+    AM_ASSERT(am_prio_is_valid(hub->handler_priorities[handler_id]));
 
     unsubscribe_all_unsafe(hub, (unsigned)handler_id);
 
@@ -196,7 +195,7 @@ void am_event_async_unregister_unsafe(
     for (; pos < hub->handler_count; ++pos) {
         hub->ordered_ids[pos] = hub->ordered_ids[pos + 1];
     }
-    hub->handler_priorities[handler_id] = AM_PRIO_INVALID;
+    hub->handler_priorities[handler_id] = AM_EVENT_ASYNC_RETIRED;
     hub->contexts[handler_id] = NULL;
 }
 
@@ -218,7 +217,7 @@ bool am_event_async_post_unsafe(
     AM_ASSERT(event);
     AM_ASSERT(event->id >= AM_EVT_USER);
 
-    AM_ASSERT(AM_PRIO_INVALID != hub->handler_priorities[dest_id]);
+    AM_ASSERT(am_prio_is_valid(hub->handler_priorities[dest_id]));
     bool ok = hub->enqueue_fn(hub->contexts[dest_id], event, policy);
 
     if (!ok && (event->ref_counter == 0)) {
@@ -269,14 +268,12 @@ bool am_event_async_publish(
 
     bool all_published = true;
 
-    /* Snapshot identities, ordering and generations under the same lock. */
+    /* Snapshot subscriptions and publication order under the same lock. */
     am_event_crit_enter();
 
     struct am_event_subscription sub = hub->subscriptions[si];
-    uint8_t generations[AM_EVT_HANDLERS_NUM_MAX];
     uint8_t ids[AM_EVT_HANDLERS_NUM_MAX];
     int count = hub->handler_count;
-    memcpy(generations, hub->handler_generations, sizeof(generations));
     memcpy(ids, hub->ordered_ids, (size_t)count);
 
     am_event_crit_exit();
@@ -306,7 +303,7 @@ bool am_event_async_publish(
         }
 
         /* Consume the subscription even if delivery fails or the handler
-         * has been unregistered or replaced since the snapshot. */
+         * has been unregistered since the snapshot. */
         *byte &= (uint8_t)~mask;
         if (!*byte) {
             --remaining_bytes;
@@ -314,9 +311,8 @@ bool am_event_async_publish(
 
         am_event_crit_enter();
 
-        /* Make sure the handler has not changed since the snapshot. */
-        if (AM_PRIO_INVALID != hub->handler_priorities[id] &&
-            hub->handler_generations[id] == generations[id]) {
+        /* Skip retired handlers. IDs cannot be reused. */
+        if (am_prio_is_valid(hub->handler_priorities[id])) {
             bool ok = hub->enqueue_fn(hub->contexts[id], event, policy);
             if (!ok) {
                 all_published = false;

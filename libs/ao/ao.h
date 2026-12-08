@@ -46,7 +46,8 @@
 
 #ifndef AM_AO_NUM_MAX
 /**
- * Maximum number of simultaneously started active objects.
+ * Maximum number of active object starts per AO library initialization.
+ * Each start consumes a fresh event handler ID, even after an AO stops.
  * In preemptive mode each started active object also needs a PAL task slot.
  */
 #define AM_AO_NUM_MAX 64
@@ -531,6 +532,9 @@ struct am_ao_cfg {
  * not be in use by another started active object. In preemptive mode,
  * several active objects may have the same priority.
  *
+ * Each start consumes a new registry slot. Exhausting #AM_AO_NUM_MAX
+ * results in an assertion failure, even if some AOs have stopped.
+ *
  * The safest is to start active objects in the order of their priority,
  * beginning from the lowest priority active objects because they tend
  * to have bigger event queues.
@@ -554,7 +558,8 @@ void am_ao_start(struct am_ao* ao, struct am_ao_cfg* cfg);
  *
  * The active object is then unsubscribed from all events,
  * its pending events are released and its event queue is
- * deinitialized.
+ * deinitialized. Its handler ID is retired until the AO library is
+ * reinitialized. Its logical priority and PAL task slot can be reused.
  *
  * @param ao  the active object to stop
  */
@@ -562,6 +567,9 @@ void am_ao_stop(struct am_ao* ao);
 
 /**
  * Active object library state initialization.
+ *
+ * Reinitialization resets all registry slots and requires that no AO or
+ * event hub operation is in progress.
  *
  * Do not change the event library critical section callbacks while the
  * active object library is operational.

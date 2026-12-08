@@ -78,17 +78,20 @@ Design Considerations
    preemptive mode.
 
    Registry slots are allocated independently of priority. ``AM_AO_NUM_MAX``
-   limits the number of simultaneously started active objects, not their
-   priority values. The registry slot is also the asynchronous event handler
-   ID. ``AM_EVT_HANDLERS_NUM_MAX`` must cover the AO count. The shared logical
+   limits the total number of AO starts per library initialization, not
+   their priority values. The registry slot is also the asynchronous event
+   handler ID. ``AM_EVT_HANDLERS_NUM_MAX`` must cover the AO start limit. The
+   shared logical
    priority range is independent of task and handler capacity. The event hub
    maintains handler IDs in publication order. The cooperative scheduler
    maintains its own priority-to-ID mapping for constant-time dispatch.
    The AO registry uses the event hub handler context slots directly. A slot
    is reserved by its context pointer before event handler registration.
    On termination, event handler removal, queue cleanup and registry slot
-   release are protected by one critical section. A cooperative priority
-   and registry slot can be reused after termination completes.
+   retirement are protected by one critical section. A cooperative priority
+   can be reused after termination completes, but the registry slot is
+   permanently retired until library reinitialization. Restarting an AO
+   consumes a new slot. Reinitialization requires complete quiescence.
 
 2. **Event Queue Management**:
 

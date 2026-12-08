@@ -42,7 +42,7 @@
 #include "onesize/onesize.h"
 
 #ifndef AM_EVT_HANDLERS_NUM_MAX
-/** The maximum number of event handlers */
+/** Maximum number of distinct handler registrations per hub initialization. */
 #define AM_EVT_HANDLERS_NUM_MAX 64
 #endif /* AM_EVT_HANDLERS_NUM_MAX */
 

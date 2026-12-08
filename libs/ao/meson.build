@@ -98,6 +98,14 @@ if pal_backend != 'stubs'
         dependencies: [libao_cooperative_dep, libpal_dep])
     test('priority_cooperative', e, suite: 'ao')
     test('priority_duplicate_cooperative', e, args: ['--duplicate'], suite: 'ao')
+    test('priority_exhausted_cooperative', e, args: ['--exhausted'], suite: 'ao')
+
+    e = executable(
+        'priority_fresh_id_cooperative',
+        ['tests' / 'priority.c'],
+        c_args: ['-DAM_AO_NUM_MAX=3', '-DAM_EVT_HANDLERS_NUM_MAX=3'],
+        dependencies: [libao_cooperative_dep, libpal_dep])
+    test('priority_fresh_id_cooperative', e, suite: 'ao')
 
     if pal_backend == 'posix' or pal_backend == 'libuv'
         e = executable(

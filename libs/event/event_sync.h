@@ -92,8 +92,8 @@ struct am_event_sync_hub {
     /** recursion counter */
     int recursion_count;
 
-    /** Handlers generation. */
-    uint8_t handlers_generation[AM_EVT_HANDLERS_NUM_MAX];
+    /** Next never-used handler ID. */
+    int next_id;
 };
 
 /** Synchronous event hub configuration */
@@ -123,6 +123,8 @@ extern "C" {
  * Initialize synchronous event hub.
  *
  * Must be called before calling any other synchronous event hub APIs.
+ * Initialization resets all handler IDs. The hub must not be reinitialized
+ * while any hub operation is in progress.
  *
  * Thread unsafe.
  *
@@ -208,6 +210,10 @@ void am_event_sync_unsubscribe_all(
 /**
  * Register event handler.
  *
+ * IDs are allocated in ascending order and never reused until the hub
+ * is reinitialized. Exhausting the ID capacity results in an assertion
+ * failure, even if some handlers have been unregistered.
+ *
  * @param hub  synchronous event hub
  * @param name the event handler name. Can be NULL.
  * @param fn   the event handler function
@@ -239,7 +245,8 @@ void am_event_sync_observe(
  * Unregister event handler by ID.
  *
  * The event handler must be registered with am_event_sync_register()
- * prior to calling this function.
+ * prior to calling this function. The ID is permanently retired until
+ * the hub is reinitialized.
  *
  * @param hub         synchronous event hub
  * @param handler_id  the ID of event handler to unregister.
@@ -289,7 +296,8 @@ bool am_event_sync_post(
  *                  The memory is provided by the caller and must be sufficient
  *                  to accommodate the output data.
  * @param out_size  the size of memory behind @p out pointer [bytes]
- * @return true on success, false otherwise
+ * @return true on success, false otherwise (including when the observer
+ *         retires the destination before delivery)
  */
 bool am_event_sync_post_request(
     struct am_event_sync_hub* hub,

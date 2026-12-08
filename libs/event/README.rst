@@ -107,7 +107,14 @@ integration points include:
   tie-breaker. ``AM_EVT_HANDLERS_NUM_MAX`` and
   ``AM_PRIO_MAX`` configure the ID capacity and priority range independently.
   The logical priority range is defined in ``common/prio.h`` and shared with
-  the AO and PAL modules.
+  the AO and PAL modules. In both event hubs, each handler ID can be
+  registered only once per hub initialization. Unregistration permanently
+  retires the ID. Synchronous IDs are assigned in ascending order.
+  Capacity therefore limits the total number of registrations, not just
+  the number of live handlers. Hub reinitialization resets the IDs and
+  requires that no hub operation is in progress. Subscription changes
+  remain dynamic; unregistered handlers are skipped by in-flight
+  publications.
 - **Event Handling**: Allocate events using ``am_event_allocate`` or create
   static events. Push and pop events to/from queues for asynchronous
   processing.

@@ -31,6 +31,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "common/macros.h"
@@ -45,6 +47,22 @@
 #include "event_sync.h"
 #include "common/compiler.h"
 #include "onesize/onesize.h"
+
+/* Negative tests accept only assertions from the expected implementation. */
+static const char* expected_assert_file;
+
+AM_NORETURN void am_assert_failure(const char* file, int line) {
+    if (expected_assert_file) {
+        size_t len = strlen(file);
+        size_t expected_len = strlen(expected_assert_file);
+        if (len >= expected_len &&
+            strcmp(file + len - expected_len, expected_assert_file) == 0) {
+            _Exit(EXIT_SUCCESS);
+        }
+    }
+    fprintf(stderr, "%s:%d\n", file, line);
+    abort();
+}
 
 static struct buf1 {
     struct am_event e;
@@ -521,6 +539,9 @@ static void test_event_async_common_callback(void) {
 
     am_event_async_unregister(&hub, 0);
     AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    am_event_async_init(
+        &hub, &(struct am_event_async_cfg){0}, test_async_null_context
+    );
     am_event_async_register_with_id(&hub, NULL, 0, AM_PRIO_MAX);
     AM_ASSERT(!am_event_async_post(&hub, 0, &event, policy));
     am_event_async_unregister(&hub, 0);
@@ -564,9 +585,19 @@ static void test_event_async_priority(void) {
     AM_ASSERT(am_event_async_post(&hub, 0, &event, policy));
     AM_ASSERT(order.count == 1 && order.ids[0] == 0);
 
-    /* Both IDs and priorities can be reused with different associations. */
+    /* IDs can be reused only after hub reinitialization. */
     am_event_async_unregister(&hub, 0);
     am_event_async_unregister(&hub, 1);
+    order.count = 0;
+    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 0);
+    am_event_async_init(
+        &hub,
+        &(struct am_event_async_cfg){
+            .subscriptions = sub, .subscription_count = AM_COUNTOF(sub)
+        },
+        test_async_record
+    );
     am_event_async_register_with_id(&hub, &high, 0, 0);
     am_event_async_register_with_id(&hub, &low, 1, AM_PRIO_MAX);
     order.count = 0;
@@ -581,7 +612,7 @@ static void test_event_async_priority(void) {
 }
 
 /* Equal priorities are allowed. The order is independent of registration
- * order, including when a handler is removed and registered again. */
+ * order and remains stable when another handler is removed. */
 static void test_event_async_equal_priority(void) {
     struct am_event_async_hub hub;
     struct am_event_subscription sub[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
@@ -628,12 +659,6 @@ static void test_event_async_equal_priority(void) {
 #else
     AM_ASSERT(order.count == 1 && order.ids[0] == 1);
 #endif
-    am_event_async_register_with_id(&hub, &first, 0, AM_PRIO_MIN);
-    am_event_async_subscribe(&hub, 0, EVT_TEST);
-    order.count = 0;
-    AM_ASSERT(am_event_async_publish(&hub, &event, policy));
-    AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 1);
-    am_event_async_unregister(&hub, 0);
     am_event_async_unregister(&hub, 1);
 }
 
@@ -719,9 +744,28 @@ static void test_event_async_sparse_subscriptions(void) {
     AM_ASSERT(am_event_async_publish(&hub, &event, policy));
     AM_ASSERT(order.count == 1 && order.ids[0] == 0);
 
-    /* A low-priority subscriber must still be visited after the gaps. */
-    am_event_async_unregister(&hub, last);
+    /* Reinitialize with the last subscriber at a lower priority.
+     * It must still be visited after the nonsubscribing handlers. */
+    for (int id = 0; id < AM_EVT_HANDLERS_NUM_MAX; ++id) {
+        am_event_async_unregister(&hub, id);
+    }
+    am_event_async_init(
+        &hub,
+        &(struct am_event_async_cfg){
+            .alloc = &alloc,
+            .subscriptions = sub,
+            .subscription_count = AM_COUNTOF(sub)
+        },
+        test_async_record
+    );
+    am_event_async_register_with_id(&hub, &first, 0, AM_PRIO_MAX);
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+    for (int id = 1; id < last; ++id) {
+        am_event_async_register_with_id(&hub, &unused, id, AM_PRIO_MIN);
+    }
+#endif
     am_event_async_register_with_id(&hub, &second, last, AM_PRIO_MIN);
+    am_event_async_subscribe(&hub, 0, EVT_TEST);
     am_event_async_subscribe(&hub, last, EVT_TEST);
     order.count = 0;
     policy.exclude = 0;
@@ -734,10 +778,12 @@ static void test_event_async_sparse_subscriptions(void) {
 }
 
 /* Simulate a context switch immediately after the high-priority delivery.
- * Replace the low-priority subscriber before its turn in the snapshot. */
-static struct am_event_async_hub* async_reuse_hub;
+ * Retire the low-priority subscriber before its turn in the snapshot. */
+static struct am_event_async_hub* async_retire_hub;
+#if AM_EVT_HANDLERS_NUM_MAX > 2
 static struct test_async_recipient* async_replacement;
-static struct test_async_order* async_reuse_order;
+#endif
+static struct test_async_order* async_retire_order;
 static bool async_locked;
 static int async_lock_count;
 
@@ -750,27 +796,31 @@ static void test_async_crit_enter(void) {
 static void test_async_crit_exit(void) {
     AM_ASSERT(async_locked);
     async_locked = false;
-    if (async_reuse_hub && async_reuse_order->count == 1) {
-        struct am_event_async_hub* hub = async_reuse_hub;
-        async_reuse_hub = NULL;
+    if (async_retire_hub && async_retire_order->count == 1) {
+        struct am_event_async_hub* hub = async_retire_hub;
+        async_retire_hub = NULL;
         am_event_crit_enter();
         am_event_async_unregister_unsafe(hub, 1);
         AM_ASSERT(async_locked);
-        AM_ASSERT(AM_PRIO_INVALID == hub->handler_priorities[1]);
+        AM_ASSERT(AM_EVENT_ASYNC_RETIRED == hub->handler_priorities[1]);
         AM_ASSERT(!hub->contexts[1]);
         am_event_crit_exit();
-        am_event_async_register_with_id(hub, async_replacement, 1, AM_PRIO_MAX);
-        am_event_async_subscribe(hub, 1, EVT_TEST);
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+        am_event_async_register_with_id(hub, async_replacement, 2, AM_PRIO_MAX);
+        am_event_async_subscribe(hub, 2, EVT_TEST);
+#endif
     }
 }
 
-static void test_event_async_priority_reuse(void) {
+static void test_event_async_retirement(void) {
     struct am_event_async_hub hub;
     struct am_event_subscription sub[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
     struct test_async_order order = {0};
     struct test_async_recipient high = {.order = &order, .id = 0};
     struct test_async_recipient low = {.order = &order, .id = 1};
+#if AM_EVT_HANDLERS_NUM_MAX > 2
     struct test_async_recipient replacement = {.order = &order, .id = 2};
+#endif
     struct am_event event = {.id = EVT_TEST};
     struct am_event_queue_policy policy = {0};
 
@@ -788,29 +838,37 @@ static void test_event_async_priority_reuse(void) {
 
     void (*old_enter)(void) = am_event_crit_enter;
     void (*old_exit)(void) = am_event_crit_exit;
-    async_reuse_hub = &hub;
-    async_reuse_order = &order;
+    async_retire_hub = &hub;
+    async_retire_order = &order;
+#if AM_EVT_HANDLERS_NUM_MAX > 2
     async_replacement = &replacement;
+#endif
     am_event_register_crit(test_async_crit_enter, test_async_crit_exit);
 
     AM_ASSERT(am_event_async_publish(&hub, &event, policy));
-    AM_ASSERT(!async_reuse_hub && !async_locked);
+    AM_ASSERT(!async_retire_hub && !async_locked);
     AM_ASSERT(order.count == 1 && order.ids[0] == 0);
 
     order.count = 0;
     async_lock_count = 0;
     AM_ASSERT(am_event_async_publish(&hub, &event, policy));
-    /* One snapshot and two deliveries; no static event release lock. */
+    /* One snapshot and one lock per live recipient. */
+#if AM_EVT_HANDLERS_NUM_MAX > 2
     AM_ASSERT(async_lock_count == 3);
     AM_ASSERT(order.count == 2 && order.ids[0] == 0 && order.ids[1] == 2);
+    am_event_async_unregister(&hub, 2);
+#else
+    AM_ASSERT(async_lock_count == 2);
+    AM_ASSERT(order.count == 1 && order.ids[0] == 0);
+#endif
 
     /* Unsubscribing all keeps the handler available for direct posting. */
-    am_event_async_unsubscribe_all(&hub, 1);
+    am_event_async_unsubscribe_all(&hub, 0);
     order.count = 0;
     AM_ASSERT(am_event_async_publish(&hub, &event, policy));
+    AM_ASSERT(order.count == 0);
+    AM_ASSERT(am_event_async_post(&hub, 0, &event, policy));
     AM_ASSERT(order.count == 1 && order.ids[0] == 0);
-    AM_ASSERT(am_event_async_post(&hub, 1, &event, policy));
-    AM_ASSERT(order.count == 2 && order.ids[1] == 2);
 
     /* Popping a static event acquires only the queue lock. */
     struct am_event_queue queue;
@@ -832,12 +890,13 @@ static void test_event_async_priority_reuse(void) {
     am_event_free(NULL, &event);
     AM_ASSERT(async_lock_count == 0);
     am_event_async_unregister(&hub, 0);
-    am_event_async_unregister(&hub, 1);
-    AM_ASSERT(AM_PRIO_INVALID == hub.handler_priorities[1]);
+    AM_ASSERT(AM_EVENT_ASYNC_RETIRED == hub.handler_priorities[1]);
     AM_ASSERT(!hub.contexts[1]);
     am_event_register_crit(old_enter, old_exit);
-    async_reuse_order = NULL;
+    async_retire_order = NULL;
+#if AM_EVT_HANDLERS_NUM_MAX > 2
     async_replacement = NULL;
+#endif
 }
 
 struct test_event_sync_unregister_ctx {
@@ -874,21 +933,22 @@ static bool test_event_sync_unregister_handler(
     return true;
 }
 
-struct test_event_sync_reuse_ctx {
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+struct test_event_sync_replace_ctx {
     struct am_event_sync_hub* hub;
     int handler_id;
     int called;
     int replacement_called;
 };
 
-static bool test_event_sync_unregister_and_reuse_handler(
+static bool test_event_sync_replace_handler(
     void* ctx, const struct am_event* event, void* out, int out_size
 ) {
     (void)event;
     (void)out;
     (void)out_size;
 
-    struct test_event_sync_reuse_ctx* test_ctx = ctx;
+    struct test_event_sync_replace_ctx* test_ctx = ctx;
     ++test_ctx->called;
 
     am_event_sync_unregister(test_ctx->hub, test_ctx->handler_id);
@@ -899,10 +959,12 @@ static bool test_event_sync_unregister_and_reuse_handler(
         test_event_sync_handler,
         &test_ctx->replacement_called
     );
-    AM_ASSERT(handler_id == test_ctx->handler_id);
+    AM_ASSERT(handler_id == 2);
+    am_event_sync_subscribe(test_ctx->hub, handler_id, EVT_TEST);
 
     return true;
 }
+#endif
 
 static void test_event_sync_publish_handler_unregisters_later_handler(void) {
     struct am_event_sync_hub hub;
@@ -952,9 +1014,8 @@ static void test_event_sync_publish_handler_unregisters_later_handler(void) {
     AM_ASSERT(later_called == 0);
 }
 
-static void test_event_sync_publish_handler_unregisters_and_reuses_later_id(
-    void
-) {
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+static void test_event_sync_publish_fresh_id(void) {
     struct am_event_sync_hub hub;
     struct am_event_subscription subscriptions[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
 
@@ -970,13 +1031,13 @@ static void test_event_sync_publish_handler_unregisters_and_reuses_later_id(
         &hub, "old", test_event_sync_handler, &old_handler_called
     );
 
-    struct test_event_sync_reuse_ctx ctx = {
+    struct test_event_sync_replace_ctx ctx = {
         .hub = &hub,
         .handler_id = later_id,
     };
 
     int first_id = am_event_sync_register(
-        &hub, "first", test_event_sync_unregister_and_reuse_handler, &ctx
+        &hub, "first", test_event_sync_replace_handler, &ctx
     );
 
     AM_ASSERT(first_id > later_id);
@@ -994,11 +1055,113 @@ static void test_event_sync_publish_handler_unregisters_and_reuses_later_id(
     AM_ASSERT(ctx.called == 1);
 
     /*
-     * Neither the old occupant nor the new occupant of later_id may receive
-     * the event from the stale publication snapshot.
+     * Neither the retired handler nor the newly registered handler may
+     * receive the event from the original publication snapshot.
      */
     AM_ASSERT(old_handler_called == 0);
     AM_ASSERT(ctx.replacement_called == 0);
+    am_event_sync_unregister(&hub, first_id);
+    AM_ASSERT(am_event_sync_publish(&hub, &event));
+    AM_ASSERT(ctx.replacement_called == 1);
+    am_event_sync_unregister(&hub, 2);
+}
+#endif
+
+/* An observer can retire the direct-post recipient before delivery. */
+static int observer_replacement_called;
+
+static void test_sync_retire_observer(
+    struct am_event_sync_hub* hub, int handler_id, const struct am_event* event
+) {
+    (void)event;
+    am_event_sync_unregister(hub, handler_id);
+    int id = am_event_sync_register(
+        hub,
+        "replacement",
+        test_event_sync_handler,
+        &observer_replacement_called
+    );
+    AM_ASSERT(id == 1);
+    am_event_sync_observe(hub, NULL);
+}
+
+static void test_event_sync_post_retirement(void) {
+    struct am_event_sync_hub hub;
+    am_event_sync_init(&hub, &(struct am_event_sync_cfg){0});
+    int called = 0;
+    int id =
+        am_event_sync_register(&hub, "old", test_event_sync_handler, &called);
+    AM_ASSERT(id == 0);
+    const struct am_event event = {.id = EVT_TEST};
+    observer_replacement_called = 0;
+    am_event_sync_observe(&hub, test_sync_retire_observer);
+    AM_ASSERT(!am_event_sync_post(&hub, id, &event));
+    AM_ASSERT(called == 0 && observer_replacement_called == 0);
+    AM_ASSERT(am_event_sync_post(&hub, 1, &event));
+    AM_ASSERT(observer_replacement_called == 1);
+    am_event_sync_unregister(&hub, 1);
+
+    /* Reinitialization makes IDs available again. */
+    am_event_sync_init(&hub, &(struct am_event_sync_cfg){0});
+    id = am_event_sync_register(&hub, NULL, test_event_sync_handler, &called);
+    AM_ASSERT(id == 0);
+    am_event_sync_unregister(&hub, id);
+}
+
+/* Exhaust the lifetime ID capacity with at most one live handler. */
+static void test_event_sync_capacity(bool exhausted) {
+    struct am_event_sync_hub hub;
+    am_event_sync_init(&hub, &(struct am_event_sync_cfg){0});
+    int called = 0;
+    for (int i = 0; i < AM_EVT_HANDLERS_NUM_MAX; ++i) {
+        int id = am_event_sync_register(
+            &hub, NULL, test_event_sync_handler, &called
+        );
+        AM_ASSERT(id == i);
+        am_event_sync_unregister(&hub, id);
+    }
+    if (exhausted) {
+        expected_assert_file = "event_sync.c";
+        (void)am_event_sync_register(
+            &hub, NULL, test_event_sync_handler, &called
+        );
+        expected_assert_file = NULL;
+    }
+}
+
+static void test_event_async_reject_retired(const char* operation) {
+    struct am_event_async_hub hub;
+    struct am_event_subscription sub[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
+    am_event_async_init(
+        &hub,
+        &(struct am_event_async_cfg){
+            .subscriptions = sub, .subscription_count = AM_COUNTOF(sub)
+        },
+        test_async_null_context
+    );
+    am_event_async_register_with_id(&hub, NULL, 0, AM_PRIO_MIN);
+    am_event_async_unregister(&hub, 0);
+
+    expected_assert_file = "event_async.c";
+    if (strcmp(operation, "--register-retired") == 0) {
+        am_event_async_register_with_id(&hub, NULL, 0, AM_PRIO_MIN);
+    } else if (strcmp(operation, "--post-retired") == 0) {
+        const struct am_event event = {.id = EVT_TEST};
+        (void)am_event_async_post(
+            &hub, 0, &event, (struct am_event_queue_policy){0}
+        );
+    } else if (strcmp(operation, "--subscribe-retired") == 0) {
+        am_event_async_subscribe(&hub, 0, EVT_TEST);
+    } else if (strcmp(operation, "--unsubscribe-retired") == 0) {
+        am_event_async_unsubscribe(&hub, 0, EVT_TEST);
+    } else if (strcmp(operation, "--unsubscribe-all-retired") == 0) {
+        am_event_async_unsubscribe_all(&hub, 0);
+    } else if (strcmp(operation, "--unregister-retired") == 0) {
+        am_event_async_unregister(&hub, 0);
+    } else {
+        AM_ASSERT(0);
+    }
+    expected_assert_file = NULL;
 }
 
 /* Compare mixed FIFO/LIFO operations against a linear reference queue. */
@@ -1112,7 +1275,17 @@ static void test_event_queue_max_capacity(void) {
     am_event_queue_deinit(&q);
 }
 
-int main(void) {
+int main(int argc, char** argv) {
+    if (argc == 2) {
+        if (strcmp(argv[1], "--sync-exhausted") == 0) {
+            test_event_sync_capacity(true);
+        } else {
+            test_event_async_reject_retired(argv[1]);
+        }
+        /* The invalid operation must not return normally. */
+        return EXIT_FAILURE;
+    }
+    AM_ASSERT(argc == 1);
     const int align = AM_ALIGNOF(am_event_t);
     {
         struct am_event_alloc ea;
@@ -1206,10 +1379,14 @@ int main(void) {
     test_event_async_priority();
     test_event_async_equal_priority();
     test_event_async_sparse_subscriptions();
-    test_event_async_priority_reuse();
+    test_event_async_retirement();
 
     test_event_sync_publish_handler_unregisters_later_handler();
-    test_event_sync_publish_handler_unregisters_and_reuses_later_id();
+#if AM_EVT_HANDLERS_NUM_MAX > 2
+    test_event_sync_publish_fresh_id();
+#endif
+    test_event_sync_post_retirement();
+    test_event_sync_capacity(false);
 
     return 0;
 }

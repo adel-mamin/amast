@@ -36,8 +36,9 @@
 #error Tests require assert() to be enabled
 #endif
 
-#if AM_AO_NUM_MAX != 2 || AM_EVT_HANDLERS_NUM_MAX != 2
-#error This test requires exactly two AO registry and event handler slots
+#if AM_AO_NUM_MAX < 2 || AM_AO_NUM_MAX > 3 || \
+    AM_EVT_HANDLERS_NUM_MAX != AM_AO_NUM_MAX
+#error This test requires two or three AO registry and event handler slots
 #endif
 
 enum { EVT_WORK = AM_EVT_USER, EVT_STOP, EVT_PUB_MAX };
@@ -52,13 +53,16 @@ struct test_ao {
 static int order[2];
 static int norder;
 static bool expect_duplicate;
+static bool expect_exhaustion;
 
-/* The duplicate-priority case uses the application's assertion hook.
- * Do not accept assertion failures from the event hub or shared registry. */
+/* Negative tests accept an assertion only from the expected implementation. */
 AM_NORETURN void am_assert_failure(const char* file, int line) {
     (void)line;
     size_t len = strlen(file);
     if (expect_duplicate && len >= 6 && strcmp(file + len - 6, "port.c") == 0) {
+        _Exit(EXIT_SUCCESS);
+    }
+    if (expect_exhaustion && len >= 4 && strcmp(file + len - 4, "ao.c") == 0) {
         _Exit(EXIT_SUCCESS);
     }
     abort();
@@ -96,9 +100,9 @@ static void start(struct test_ao* me, int prio) {
     );
 }
 
-/* With only two registry slots, sparse priorities must still work. Check
- * scheduling, exclusion, slot reuse and reuse of a stopped AO's priority. */
-static void test_priority(bool duplicate) {
+/* With few registry slots, sparse priorities must still work. Check
+ * scheduling, exclusion and priority reuse with a fresh ID. */
+static void test_priority(bool duplicate, bool exhausted) {
     am_pal_global_init(NULL);
     struct am_event_subscription subscriptions[AM_EVT_SUB_COUNT(EVT_PUB_MAX)];
     am_ao_global_init(&(struct am_ao_global_cfg){
@@ -133,12 +137,25 @@ static void test_priority(bool duplicate) {
     assert(dispatched && low.handled == 1);
     assert(norder == 2 && order[0] == AM_PRIO_MAX && order[1] == AM_PRIO_MIN);
 
+    norder = 0;
+    am_ao_publish_exclude(&work, &low.ao);
+    dispatched = am_ao_step();
+    assert(dispatched && high.handled == 2 && low.handled == 1);
+    assert(norder == 1 && order[0] == AM_PRIO_MAX);
+
     am_ao_post_fifo(&high.ao, &stop);
     dispatched = am_ao_step();
     assert(dispatched && am_ao_get_count() == 1);
 
-    /* Low still occupies its slot; the replacement must reuse the hole. */
+    /* Low still occupies its slot. The retired slot cannot be reused. */
+    if (exhausted) {
+        expect_exhaustion = true;
+        start(&replacement, AM_PRIO_MAX);
+        exit(EXIT_FAILURE);
+    }
+#if AM_AO_NUM_MAX > 2
     start(&replacement, AM_PRIO_MAX);
+    assert(replacement.ao.index == 2);
     assert(am_ao_get_count() == 2);
     norder = 0;
     am_ao_publish_exclude(&work, &low.ao);
@@ -149,6 +166,7 @@ static void test_priority(bool duplicate) {
     assert(!dispatched);
 
     am_ao_post_fifo(&replacement.ao, &stop);
+#endif
     am_ao_post_fifo(&low.ao, &stop);
     am_ao_run();
     assert(am_ao_get_count() == 0);
@@ -158,7 +176,8 @@ static void test_priority(bool duplicate) {
 
 int main(int argc, char** argv) {
     bool duplicate = argc == 2 && strcmp(argv[1], "--duplicate") == 0;
-    assert(argc == 1 || duplicate);
-    test_priority(duplicate);
+    bool exhausted = argc == 2 && strcmp(argv[1], "--exhausted") == 0;
+    assert(argc == 1 || duplicate || exhausted);
+    test_priority(duplicate, exhausted);
     return 0;
 }

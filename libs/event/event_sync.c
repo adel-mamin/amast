@@ -145,18 +145,13 @@ int am_event_sync_register(
     AM_ASSERT(hub);
     AM_ASSERT(fn);
 
-    for (int i = 0; i < AM_COUNTOF(hub->handlers); ++i) {
-        if (NULL == hub->handlers[i].fn) {
-            hub->handlers[i].name = name;
-            hub->handlers[i].fn = fn;
-            hub->handlers[i].ctx = ctx;
-            hub->handlers_generation[i]++;
-            return i;
-        }
-    }
-    AM_ASSERT(0);
+    AM_ASSERT(hub->next_id < AM_EVT_HANDLERS_NUM_MAX);
+    int id = hub->next_id++;
+    hub->handlers[id].name = name;
+    hub->handlers[id].fn = fn;
+    hub->handlers[id].ctx = ctx;
 
-    return -1;
+    return id;
 }
 
 void am_event_sync_unregister(struct am_event_sync_hub* hub, int handler_id) {
@@ -192,13 +187,8 @@ bool am_event_sync_post_request(
 
     AM_ASSERT(dest_id >= 0);
     AM_ASSERT(dest_id < AM_EVT_HANDLERS_NUM_MAX);
-    am_event_sync_fn fn = hub->handlers[dest_id].fn;
-    AM_ASSERT(fn);
+    AM_ASSERT(hub->handlers[dest_id].fn);
     AM_ASSERT(event);
-
-    uint8_t generation = hub->handlers_generation[dest_id];
-
-    void* ctx = hub->handlers[dest_id].ctx;
 
     ++hub->recursion_count;
 
@@ -206,9 +196,10 @@ bool am_event_sync_post_request(
 
     bool ret = false;
 
-    if (hub->handlers[dest_id].fn &&
-        hub->handlers_generation[dest_id] == generation) {
-        ret = fn(ctx, event, out, out_size);
+    if (hub->handlers[dest_id].fn) {
+        ret = hub->handlers[dest_id].fn(
+            hub->handlers[dest_id].ctx, event, out, out_size
+        );
     }
 
     --hub->recursion_count;
@@ -249,8 +240,6 @@ bool am_event_sync_publish_request(
     AM_ASSERT(si < hub->subscription_count);
 
     struct am_event_subscription subscriptions = hub->subscriptions[si];
-    uint8_t generation[AM_EVT_HANDLERS_NUM_MAX];
-    memcpy(generation, hub->handlers_generation, sizeof(generation));
 
     for (int i = 0; i < AM_COUNTOF(subscriptions.list); ++i) {
         while (subscriptions.list[i]) {
@@ -263,11 +252,7 @@ bool am_event_sync_publish_request(
 
             struct am_event_sync_handler* handler = &hub->handlers[handler_id];
 
-            /*
-             * Make sure the handler has not changed while publishing the event.
-             */
-            if (handler->fn && (hub->handlers_generation[handler_id] ==
-                                   generation[handler_id])) {
+            if (handler->fn) {
                 bool ok = handler->fn(handler->ctx, event, out, out_size);
                 if (!ok) {
                     all_published = false;

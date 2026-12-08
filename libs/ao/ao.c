@@ -203,7 +203,8 @@ void am_ao_register_unsafe(struct am_ao* ao) {
         const struct am_ao* other = me->async_hub.contexts[i];
         if (other) {
             AM_ASSERT(other != ao);
-        } else if (index < 0) {
+        } else if (index < 0 &&
+                   AM_PRIO_INVALID == me->async_hub.handler_priorities[i]) {
             index = i;
         }
     }

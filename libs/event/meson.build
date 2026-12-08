@@ -55,7 +55,6 @@ if unit_test
         dependencies : [
             libonesize_dep,
             libevent_dep,
-            libassert_dep,
             libbit_dep,
         ],
         include_directories: inc
@@ -66,8 +65,19 @@ if unit_test
         'event_small_hub',
         ['test.c'],
         c_args: ['-DAM_EVENT_POOLS_NUM_MAX=31', '-DAM_EVT_HANDLERS_NUM_MAX=2'],
-        dependencies: [libonesize_dep, libevent_dep, libassert_dep, libbit_dep],
+        dependencies: [libonesize_dep, libevent_dep, libbit_dep],
         include_directories: inc
     )
     test('event_small_hub', e)
+    foreach name : [
+        'register-retired',
+        'post-retired',
+        'subscribe-retired',
+        'unsubscribe-retired',
+        'unsubscribe-all-retired',
+        'unregister-retired',
+        'sync-exhausted',
+    ]
+        test('event_' + name, e, args: ['--' + name])
+    endforeach
 endif
