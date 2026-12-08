@@ -10,6 +10,7 @@ environments:
   default:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
+    - url: https://conda.anaconda.org/memfault/
     indexes:
     - https://pypi.org/simple
     packages:
@@ -206,6 +207,7 @@ environments:
       - conda: https://conda.anaconda.org/conda-forge/noarch/tzdata-2025c-hc9c84f9_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/urllib3-2.8.0-pyh5ded981_1.conda
       - conda: https://conda.anaconda.org/conda-forge/noarch/yamllint-1.38.0-pyhcf101f3_1.conda
+      - conda: https://conda.anaconda.org/memfault/linux-64/gcc-arm-none-eabi-10.3.2021.10-0.tar.bz2
       - pypi: https://files.pythonhosted.org/packages/08/8f/f26dd61b92176c4cba6b7898ca2875e7dfc29263d8e1b3b63d6acf81434f/sphinxcontrib_plantuml-0.31.tar.gz
       - pypi: https://files.pythonhosted.org/packages/2c/bc/d67ef1e11ed6e6343c135bf605aa9d5734ff0cc77eb42a2a41f182abc9d9/breathe-4.36.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/46/b4/21180f6fbbf7ed2043bc353608c7b9cc6f7b3d342ad8c287a097e5ca8477/setuptools_scm-10.2.0-py3-none-any.whl
@@ -3204,6 +3206,11 @@ packages:
   run_exports: {}
   size: 111901
   timestamp: 1770937575481
+- conda: https://conda.anaconda.org/memfault/linux-64/gcc-arm-none-eabi-10.3.2021.10-0.tar.bz2
+  md5: a74792ccc7a68f2fefb74c0f8419fbb3
+  license: GPL
+  size: 166758534
+  timestamp: 1652483700593
 - pypi: https://files.pythonhosted.org/packages/08/8f/f26dd61b92176c4cba6b7898ca2875e7dfc29263d8e1b3b63d6acf81434f/sphinxcontrib_plantuml-0.31.tar.gz
   name: sphinxcontrib-plantuml
   version: '0.31'

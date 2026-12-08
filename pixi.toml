@@ -1,6 +1,6 @@
 [workspace]
 authors = ["Adel Mamin <adel@mm.st>"]
-channels = ["conda-forge"]
+channels = ["conda-forge", "https://conda.anaconda.org/memfault"]
 description = "A Minimalist Asynchronous Toolkit"
 name = "amast"
 platforms = ["linux-64"]
@@ -69,6 +69,7 @@ doxygen = ">=1.13.2,<2"
 sphinx = ">=9.1.0,<10"
 yamllint = ">=1.38.0,<2"
 plantuml = ">=1.2026.6,<2"
+gcc-arm-none-eabi = { version = ">=10.3.2021.10,<11", channel = "memfault" }
 
 [pypi-dependencies]
 breathe = ">=4.36.0, <5"
