@@ -136,7 +136,10 @@ void am_ringbuf_flush(struct am_ringbuf* rb, int offset) {
         int till_end = rb->buf_size - wr;
         int avail = (0 == rd) ? till_end - 1 : till_end;
         AM_ASSERT(offset <= avail);
-        wr = (wr + offset) % rb->buf_size;
+        wr += offset;
+        if (wr == rb->buf_size) {
+            wr = 0;
+        }
         if (0 == wr) {
             AM_ATOMIC_STORE_N(&rb->read_skip, 0);
         }
@@ -167,12 +170,14 @@ void am_ringbuf_seek(struct am_ringbuf* rb, int offset) {
         AM_ASSERT((rd + rds) <= rb->buf_size);
         int avail = rb->buf_size - rd - rds;
         AM_ASSERT(offset <= avail);
-        rd += AM_MIN(offset, avail);
-        rd %= rb->buf_size - rds;
+        rd += offset;
+        if (rd == (rb->buf_size - rds)) {
+            rd = 0;
+        }
     } else {
         int avail = wr - rd;
         AM_ASSERT(offset <= avail);
-        rd += AM_MIN(offset, avail);
+        rd += offset;
     }
     AM_ATOMIC_STORE_N(&rb->read_offset, rd);
 }
