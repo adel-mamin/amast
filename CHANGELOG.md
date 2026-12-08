@@ -43,6 +43,8 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 
 - Unregister the asynchronous event handler before destroying the AO event queue
 - Fix NULL callbacks installation in `am_timer_init()`
+- Fix HSM maximum-depth correction bug
+- Fix HSM submachine instance correction
 
 ## v0.17.6 - 22-November-2026
 

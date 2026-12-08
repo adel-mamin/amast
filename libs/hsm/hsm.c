@@ -175,10 +175,10 @@ static void hsm_exit_state(struct am_hsm* hsm) {
 static void hsm_exit(struct am_hsm* hsm, struct am_hsm_state until) {
     int cnt = AM_HSM_HIERARCHY_DEPTH_MAX;
     while (!am_hsm_state_is_eq(hsm, until)) {
-        hsm_exit_state(hsm);
-        --cnt;
         /* check if HSM hierarchy depth exceeds #AM_HSM_HIERARCHY_DEPTH_MAX */
-        AM_ASSERT(cnt);
+        AM_ASSERT(cnt > 0);
+        --cnt;
+        hsm_exit_state(hsm);
     }
 }
 
@@ -254,9 +254,9 @@ static AM_NOINLINE void hsm_transition(
      */
     int cnt = AM_HSM_HIERARCHY_DEPTH_MAX;
     while (hsm->state_fn != am_hsm_top) {
-        --cnt;
         /* check if HSM hierarchy depth exceeds #AM_HSM_HIERARCHY_DEPTH_MAX */
-        AM_ASSERT(cnt);
+        AM_ASSERT(cnt > 0);
+        --cnt;
         if (hsm->hierarchy_level <= path.len) {
             /*
              * path has higher hierarchy level states
@@ -286,8 +286,11 @@ static enum am_rc hsm_dispatch(
      * propagate event up the ancestor chain till it is either
      * handled or ignored or triggers transition
      */
-    int cnt = AM_HSM_HIERARCHY_DEPTH_MAX;
+    /* Allow one additional invocation of am_hsm_top(). */
+    int cnt = AM_HSM_HIERARCHY_DEPTH_MAX + 1;
     do {
+        AM_ASSERT(cnt > 0);
+        --cnt;
         src = hsm_get_state(hsm);
         /*
          * Restore the active state while preserving hsm->instance as the
@@ -295,9 +298,6 @@ static enum am_rc hsm_dispatch(
          */
         hsm_set_active_state(hsm, state);
         rc = src.fn(hsm, event);
-        --cnt;
-        /* check if HSM hierarchy depth exceeds #AM_HSM_HIERARCHY_DEPTH_MAX */
-        AM_ASSERT(cnt);
     } while (AM_RC_SUPER == rc);
 
     bool tran = (AM_RC_TRAN == rc) || (AM_RC_TRAN_REDISPATCH == rc);
@@ -359,13 +359,14 @@ bool am_hsm_is_in(struct am_hsm* hsm, struct am_hsm_state state) {
 
     int cnt = AM_HSM_HIERARCHY_DEPTH_MAX;
     while (!am_hsm_state_is_eq(hsm, state) && (hsm->state_fn != am_hsm_top)) {
+        /* check if HSM hierarchy depth exceeds #AM_HSM_HIERARCHY_DEPTH_MAX */
+        AM_ASSERT(cnt > 0);
+        --cnt;
         struct am_hsm_state s = hsm_get_state(hsm);
         *hsm = hsm_;
+        hsm->instance = s.instance;
         enum am_rc rc = s.fn(hsm, &hsm_empty_event_);
         AM_ASSERT(AM_RC_SUPER == rc);
-        --cnt;
-        /* check if HSM hierarchy depth exceeds #AM_HSM_HIERARCHY_DEPTH_MAX */
-        AM_ASSERT(cnt);
     }
     bool in = am_hsm_state_is_eq(hsm, state);
 

@@ -85,6 +85,7 @@ static void test_am_hsm_top_as_nca(void) {
 /* Exercise every slot of the private path with distinct instance IDs. */
 #if AM_HSM_HIERARCHY_DEPTH_MAX > 1
 static int m_entered;
+static int m_propagated;
 
 static enum am_rc deep_state(struct am_hsm* hsm, const struct am_event* event) {
     int instance = am_hsm_get_instance(hsm);
@@ -102,6 +103,12 @@ static enum am_rc deep_state(struct am_hsm* hsm, const struct am_event* event) {
     case HSM_EVT_A:
         AM_ASSERT(instance > 0);
         return am_hsm_tran_i(hsm, deep_state, (uint8_t)(instance - 1));
+    case HSM_EVT_B:
+        return am_hsm_tran(hsm, nca_s2);
+    case HSM_EVT_C:
+        AM_ASSERT(instance == (AM_HSM_HIERARCHY_DEPTH_MAX - 1 - m_propagated));
+        ++m_propagated;
+        break;
     default:
         break;
     }
@@ -126,9 +133,44 @@ static void test_deep_path(void) {
         &hsm, am_hsm_state_make_i(deep_state, AM_HSM_HIERARCHY_DEPTH_MAX - 1)
     ));
 
-    /* Transition to the immediate ancestor before deinitialization. */
-    static const struct am_event event = {.id = HSM_EVT_A};
-    am_hsm_dispatch(&hsm, &event);
+    /* Query every ancestor, then search through the entire hierarchy. */
+    for (int i = 0; i < AM_HSM_HIERARCHY_DEPTH_MAX; ++i) {
+        AM_ASSERT(
+            am_hsm_is_in(&hsm, am_hsm_state_make_i(deep_state, (uint8_t)i))
+        );
+    }
+    AM_ASSERT(!am_hsm_is_in(&hsm, am_hsm_state_make(nca_s2)));
+    AM_ASSERT(am_hsm_is_in(&hsm, am_hsm_state_make(am_hsm_top)));
+    AM_ASSERT(am_hsm_state_is_eq(
+        &hsm, am_hsm_state_make_i(deep_state, AM_HSM_HIERARCHY_DEPTH_MAX - 1)
+    ));
+    AM_ASSERT((AM_HSM_HIERARCHY_DEPTH_MAX - 1) == am_hsm_get_instance(&hsm));
+
+    /* Propagate through every active state and am_hsm_top(). */
+    m_propagated = 0;
+    am_hsm_dispatch_id(&hsm, HSM_EVT_C);
+    AM_ASSERT(AM_HSM_HIERARCHY_DEPTH_MAX == m_propagated);
+    AM_ASSERT(AM_HSM_HIERARCHY_DEPTH_MAX == m_entered);
+    AM_ASSERT(am_hsm_state_is_eq(
+        &hsm, am_hsm_state_make_i(deep_state, AM_HSM_HIERARCHY_DEPTH_MAX - 1)
+    ));
+
+    /* Exit the entire maximum-depth hierarchy directly. */
+    am_hsm_deinit(&hsm);
+    AM_ASSERT(0 == m_entered);
+
+    /* Transition between disjoint roots from the maximum depth. */
+    am_hsm_init(&hsm, deep_init);
+    am_hsm_start(&hsm, /*init_event=*/NULL);
+    am_hsm_dispatch_id(&hsm, HSM_EVT_B);
+    AM_ASSERT(0 == m_entered);
+    AM_ASSERT(am_hsm_state_is_eq(&hsm, am_hsm_state_make(nca_s2)));
+    am_hsm_deinit(&hsm);
+
+    /* Transition to the immediate ancestor. */
+    am_hsm_init(&hsm, deep_init);
+    am_hsm_start(&hsm, /*init_event=*/NULL);
+    am_hsm_dispatch_id(&hsm, HSM_EVT_A);
     AM_ASSERT((AM_HSM_HIERARCHY_DEPTH_MAX - 1) == m_entered);
     AM_ASSERT(am_hsm_state_is_eq(
         &hsm, am_hsm_state_make_i(deep_state, AM_HSM_HIERARCHY_DEPTH_MAX - 2)
