@@ -515,10 +515,10 @@ Copied from builds/posix/libs/library_sizes.rst
 
 Library name | Code size [kB] | Data size [kB]
 -------------|----------------|---------------
-ao_cooperative | 2.93 | 0.83
-ao_preemptive | 2.71 | 0.74
+ao_cooperative | 2.94 | 0.76
+ao_preemptive | 2.72 | 0.68
 dlist | 0.99 | 0.01
-event | 6.06 | 0.08
+event | 5.87 | 0.08
 fsm | 0.62 | 0.01
 hsm | 2.28 | 0.02
 onesize | 0.95 | 0.01
