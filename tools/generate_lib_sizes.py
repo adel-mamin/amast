@@ -31,41 +31,30 @@ import subprocess
 import argparse
 import re
 
-def get_sizes(library_path):
-    """
-    Extracts code size and data size from the library using the nm utility.
-    """
-    try:
-        # Run the nm command and capture its output
-        result = subprocess.run(["nm", "--print-size", "--size-sort", library_path],
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+def get_sizes(library_path, nm="nm"):
+    """Sum code and data symbol sizes using the target's nm utility."""
+    result = subprocess.run(
+        [nm, "--defined-only", "--print-size", "--size-sort", library_path],
+        capture_output=True, text=True, check=True,
+    )
 
-        if result.returncode != 0:
-            raise Exception(f"Error running nm on {library_path}: {result.stderr.strip()}")
+    code_size = 0
+    data_size = 0
 
-        code_size = 0
-        data_size = 0
+    for line in result.stdout.splitlines():
+        fields = line.split()
+        if not fields or line.endswith(":"):
+            # Archive member headers and empty lines.
+            continue
+        size = int(fields[1], 16)
+        section_type = fields[2].lower()
 
-        # Parse the nm output to accumulate sizes
-        for line in result.stdout.splitlines():
-            fields = line.split()
-            if len(fields) < 3:
-                continue
+        if section_type == "t":
+            code_size += size
+        elif section_type in {"d", "b", "r"}:
+            data_size += size
 
-            size = int(fields[1], 16)  # Size is in hexadecimal
-            section_type = fields[2].lower()
-
-            if section_type == "t":  # (.text)
-                code_size += size
-            elif section_type in {"d", "b", "r"}:  # (.data, .bss, .rodata)
-                data_size += size
-
-        # Convert sizes to kilobytes
-        return code_size / 1024, data_size / 1024
-
-    except Exception as e:
-        print(f"Failed to process {library_path}: {e}")
-        return 0, 0
+    return code_size / 1024, data_size / 1024
 
 def extract_name(lib_name):
     # Use a regex to extract the substring between 'lib' and '.a'
@@ -74,7 +63,7 @@ def extract_name(lib_name):
         return match.group(1)
     return None  # If the string doesn't match the expected pattern
 
-def generate_rst_table(output_file, libraries):
+def generate_rst_table(output_file, libraries, nm="nm"):
     """
     Generates an RST table with library names and their sizes.
     """
@@ -87,17 +76,19 @@ def generate_rst_table(output_file, libraries):
     rows = []
     for library in libraries:
         library_name = extract_name(os.path.basename(library))
-        code_size, data_size = get_sizes(library)
+        code_size, data_size = get_sizes(library, nm)
         rows.append(f"{library_name} | {code_size:.2f} | {data_size:.2f}")
 
     # Write the table to the output file
     with open(output_file, "w") as f:
         f.write(table_header)
-        f.write("\n".join(rows))
+        f.write("\n".join(rows) + "\n")
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
         description="Generate RST table for static libraries.")
+    parser.add_argument("--nm", default="nm",
+                        help="Path to the target nm executable.")
     parser.add_argument("output_file",
                         help="Path to the output RST file.")
     parser.add_argument("libraries", nargs="+",
@@ -105,4 +96,9 @@ if __name__ == "__main__":
 
     args = parser.parse_args()
 
-    generate_rst_table(args.output_file, args.libraries)
+    try:
+        generate_rst_table(args.output_file, args.libraries, args.nm)
+    except subprocess.CalledProcessError as e:
+        parser.exit(1, f"{e}: {e.stderr.strip()}\n")
+    except (OSError, ValueError, IndexError) as e:
+        parser.exit(1, f"Failed to generate library sizes: {e}\n")

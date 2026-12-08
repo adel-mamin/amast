@@ -526,6 +526,21 @@ ringbuf | 1.06 | 0.01
 slist | 0.92 | 0.01
 timer | 1.03 | 0.01
 
+Cortex-M0 size figures:
+
+Library name | Code size [kB] | Data size [kB]
+-------------|----------------|---------------
+ao_cooperative | 2.58 | 0.48
+ao_preemptive | 2.43 | 0.40
+dlist | 0.79 | 0.00
+event | 4.61 | 0.01
+fsm | 0.50 | 0.01
+hsm | 1.74 | 0.02
+onesize | 0.71 | 0.00
+ringbuf | 1.01 | 0.00
+slist | 0.74 | 0.00
+timer | 0.74 | 0.00
+
 ## How To Compile For Amast Development
 <a name="how-to-compile"></a>
 

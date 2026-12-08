@@ -12,6 +12,8 @@ setup_posix = "meson setup builds/posix -Dpal_backend=posix"
 setup_posix_test = "meson setup builds/posix_test -Dunit_test=true -Dpal_backend=posix -Dbuildtype=debug -Db_lto=false"
 setup_posix_debug = "meson setup builds/posix_debug -Dpal_backend=posix -Dbuildtype=debug -Db_lto=false -Db_sanitize=none"
 setup_posix_size = "meson setup builds/posix_size -Dpal_backend=posix -Dbuildtype=minsize -Db_lto=false -Db_sanitize=none"
+setup_cortex_m0_size = "meson setup builds/cortex_m0_size --cross-file cross/cortex-m0.ini"
+setup_cortex_m4_size = "meson setup builds/cortex_m4_size --cross-file cross/cortex-m4.ini"
 setup_libuv = "meson setup builds/libuv -Dpal_backend=libuv"
 setup_libuv_test = "meson setup builds/libuv_test -Dunit_test=true -Dpal_backend=libuv -Dbuildtype=debug -Db_lto=false"
 
@@ -38,6 +40,8 @@ libs_stubs = "meson compile -C builds/stubs"
 libs_posix = "meson compile -C builds/posix"
 libs_posix_debug = "meson compile -C builds/posix_debug"
 libs_posix_size = "meson compile -C builds/posix_size"
+libs_cortex_m0_size = "meson compile -C builds/cortex_m0_size library_sizes_rst"
+libs_cortex_m4_size = "meson compile -C builds/cortex_m4_size library_sizes_rst"
 libs_libuv = "meson compile -C builds/libuv"
 
 stubs = { depends-on = ["setup_stubs", "libs_stubs", "test_stubs", "cppcheck_stubs", "iwyu", "style", "cspell", "tidy_stubs"] }
@@ -45,6 +49,9 @@ posix = { depends-on = ["setup_posix", "libs_posix", "test_posix", "cppcheck_pos
 posix_test = { depends-on = ["setup_posix_test", "test_posix_test"] }
 posix_debug = { depends-on = ["setup_posix_debug", "libs_posix_debug", "test_posix_debug"] }
 posix_size = { depends-on = ["setup_posix_size", "libs_posix_size"] }
+cortex_m0_size = { depends-on = ["setup_cortex_m0_size", "libs_cortex_m0_size"] }
+cortex_m4_size = { depends-on = ["setup_cortex_m4_size", "libs_cortex_m4_size"] }
+mcu_size = { depends-on = ["cortex_m0_size", "cortex_m4_size"] }
 libuv = { depends-on = ["setup_libuv", "libs_libuv", "test_libuv", "cppcheck_libuv", "tidy_libuv"] }
 libuv_test = { depends-on = ["setup_libuv_test", "test_libuv_test"] }
 

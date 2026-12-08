@@ -119,6 +119,35 @@ add_project_link_arguments([
     language : 'c')
 
 
+GENERATE_LIB_SIZES = find_program('tools' / 'generate_lib_sizes.py', native: true)
+# Select the nm executable for the target object format from the cross file.
+NM = find_program('nm')
+
+unit_test = get_option('unit_test')
+pal_backend = get_option('pal_backend')
+libraries_only = get_option('libraries_only')
+
+if libraries_only and (unit_test or pal_backend != 'stubs' or get_option('default_library') != 'static')
+    error('libraries_only requires unit_test=false, pal_backend=stubs and default_library=static')
+endif
+
+if unit_test
+    add_project_arguments(['-DAMAST_PAL_STUBS'], language: 'c')
+endif
+
+if not libraries_only
+    libm_dep = compiler.find_library('m', required: true)
+endif
+
+libs_inc = include_directories(['libs', '.'])
+
+subdir('libs')
+
+# Bare-metal size builds need no executable, test or documentation targets.
+if libraries_only
+    subdir_done()
+endif
+
 CLANG_FORMAT = find_program('clang-format', required: false, disabler: true)
 CLANG_TIDY = find_program('clang-tidy', required: false, disabler: true)
 RUN_CLANG_TIDY = find_program('run-clang-tidy', required: false, disabler: true)
@@ -127,23 +156,10 @@ FIND = find_program('find', required: false, disabler: true)
 PYTHON = find_program('python3')
 IWYU = find_program('iwyu_tool.py', required: false, disabler: true)
 CSPELL = find_program('cspell', required: false, disabler: true)
-GENERATE_LIB_SIZES = find_program('tools' / 'generate_lib_sizes.py')
 FILTER_COMPDB = find_program('tools' / 'filter_compdb.py')
 DOXYGEN = find_program('doxygen')
 SPHINX = find_program('sphinx-build')
 
-unit_test = get_option('unit_test')
-pal_backend = get_option('pal_backend')
-
-if unit_test
-    add_project_arguments(['-DAMAST_PAL_STUBS'], language: 'c')
-endif
-
-libm_dep = compiler.find_library('m', required: true)
-
-libs_inc = include_directories(['libs', '.'])
-
-subdir('libs')
 subdir('tools' / 'unity')
 subdir('apps' / 'examples')
 

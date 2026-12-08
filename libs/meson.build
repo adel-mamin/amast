@@ -43,20 +43,16 @@ subdir('fsm')
 subdir('hsm')
 subdir('ao')
 
-library_paths = []
-
-foreach library : libraries
-    library_paths += library.full_path()
-endforeach
-
 library_sizes_rst = custom_target(
     'library_sizes_rst',
+    input: libraries,
     output: 'library_sizes.rst',
     command: [
         GENERATE_LIB_SIZES,
-        '@OUTPUT@'
-    ] + library_paths,
-    depends: libraries,
+        '--nm', NM,
+        '@OUTPUT@',
+        '@INPUT@',
+    ],
     build_by_default: true
 )
 
