@@ -77,6 +77,15 @@ if unit_test
     test('hsm_top_as_nca', e, suite: 'hsm')
 
     e = executable(
+        'deep_state',
+        [
+            'tests' / 'deep_state.c'
+        ],
+        dependencies: [libhsm_dep, libhsm_test_dep, libstr_dep, libassert_dep],
+        include_directories: [include_directories('tests')])
+    test('hsm_top_as_nca', e, suite: 'hsm')
+
+    e = executable(
         'redispatch',
         [
             'tests'/ 'redispatch.c'
