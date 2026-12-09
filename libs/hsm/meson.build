@@ -91,33 +91,23 @@ if unit_test
     )
     test('regular', e, suite: 'hsm')
 
-    e = executable(
-        'submachine-basic',
-        ['tests' / 'submachine' / 'basic' / 'test.c'],
-        dependencies: [libhsm_dep, libhsm_test_dep, libstr_dep, libassert_dep],
-        include_directories: [include_directories('tests')],
-    )
-    test('submachine-basic', e, suite: 'hsm')
-
-    e = executable(
-        'submachine-complex',
-        ['tests' / 'submachine' / 'complex' / 'test.c'],
-        dependencies: [libhsm_dep, libhsm_test_dep, libstr_dep, libassert_dep],
-        include_directories: [include_directories('tests')],
-    )
-    test('submachine-complex', e, suite: 'hsm')
-
-    e = executable(
-        'submachine-calc',
-        ['tests' / 'submachine' / 'calc' / 'test.c'],
-        dependencies: [
-            libhsm_dep,
-            libhsm_test_dep,
-            libstr_dep,
-            libm_dep,
-            libassert_dep,
-        ],
-        include_directories: [include_directories('tests')],
-    )
-    test('submachine-calc', e, suite: 'hsm')
+    foreach name : [
+        'basic',
+        'complex',
+        'calc',
+    ]
+        e = executable(
+            'submachine-' + name,
+            ['tests' / 'submachine' / name / 'test.c'],
+            dependencies: [
+                libhsm_dep,
+                libhsm_test_dep,
+                libstr_dep,
+                libassert_dep,
+                libm_dep,
+            ],
+            include_directories: [include_directories('tests')],
+        )
+        test('submachine-' + name, e, suite: 'hsm')
+    endforeach
 endif
