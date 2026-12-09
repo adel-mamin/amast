@@ -61,7 +61,7 @@ if unit_test
         ],
         include_directories: inc,
     )
-    test('event', e)
+    test('event', e, suite: 'event')
 
     e = executable(
         'event_small_hub',
@@ -70,7 +70,7 @@ if unit_test
         dependencies: [libonesize_dep, libevent_dep, libbit_dep],
         include_directories: inc,
     )
-    test('event_small_hub', e)
+    test('event_small_hub', e, suite: 'event')
     foreach name : [
         'register-retired',
         'post-retired',
@@ -80,6 +80,6 @@ if unit_test
         'unregister-retired',
         'sync-exhausted',
     ]
-        test('event_' + name, e, args: ['--' + name])
+        test('event_' + name, e, args: ['--' + name], suite: 'event')
     endforeach
 endif
