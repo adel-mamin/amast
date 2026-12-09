@@ -26,16 +26,9 @@
 
 dlist_src = files('dlist.c')
 
-libdlist = library(
-    'dlist',
-    [dlist_src],
-    include_directories: inc
-)
+libdlist = library('dlist', [dlist_src], include_directories: inc)
 
-libdlist_dep = declare_dependency(
-    sources: dlist_src,
-    include_directories : inc
-)
+libdlist_dep = declare_dependency(sources: dlist_src, include_directories: inc)
 
 libraries += libdlist
 

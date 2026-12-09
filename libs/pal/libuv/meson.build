@@ -26,39 +26,40 @@
 
 pal_src = [files('pal.c')]
 
-libuv_proj = subproject('libuv',
+libuv_proj = subproject(
+    'libuv',
     default_options: [
         'warning_level=0',
         'build_benchmarks=false',
         'build_tests=false',
-    ]
+    ],
 )
 
 libpal_ext_dep += [
     libuv_proj.get_variable('libuv_dep'),
-    dependency('threads', required: true)
+    dependency('threads', required: true),
 ]
 
 libpal = library(
     'pal',
     [pal_src],
     c_args: [
-        '-std=gnu11', # https://github.com/libuv/libuv/issues/1160
+        '-std=gnu11',  # https://github.com/libuv/libuv/issues/1160
     ],
     include_directories: inc,
     dependencies: [libpal_ext_dep],
 )
 
 libpal_dep = declare_dependency(
-    link_with : libpal,
-    include_directories : inc,
+    link_with: libpal,
+    include_directories: inc,
     dependencies: [libpal_ext_dep],
 )
 
 libassert = library(
     'assert',
     ['assert.c'],
-    c_args : ['-DAM_ASSERT_FAILURE_ENABLED=1'],
+    c_args: ['-DAM_ASSERT_FAILURE_ENABLED=1'],
     dependencies: [libcommon_dep, libpal_dep],
 )
-libassert_dep = declare_dependency(link_with : libassert)
+libassert_dep = declare_dependency(link_with: libassert)

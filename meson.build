@@ -24,20 +24,26 @@
 # SOFTWARE.
 #
 
-project('amast', 'c',
-        version : run_command(['python3', '-m', 'setuptools_scm'], check: true).stdout().strip(),
-        default_options : [
-            'c_std=c99',
-            'warning_level=3',
-            'buildtype=debug',
-            'werror=true',
-            # 'b_lto=true',
-            'default_library=static',
-            'b_sanitize=address,undefined'
-        ],
-        meson_version: '>= 1.4.0')
+project(
+    'amast',
+    'c',
+    version: run_command(['python3', '-m', 'setuptools_scm'], check: true).stdout().strip(),
+    default_options: [
+        'c_std=c99',
+        'warning_level=3',
+        'buildtype=debug',
+        'werror=true',
+        # 'b_lto=true',
+        'default_library=static',
+        'b_sanitize=address,undefined',
+    ],
+    meson_version: '>= 1.4.0',
+)
 
-add_project_arguments('-DAMAST_VERSION="@0@"'.format(meson.project_version()), language : 'c')
+add_project_arguments(
+    '-DAMAST_VERSION="@0@"'.format(meson.project_version()),
+    language: 'c',
+)
 
 compiler = meson.get_compiler('c')
 compiler_id = compiler.get_id()
@@ -45,54 +51,56 @@ compiler_id = compiler.get_id()
 extra_warning_args = []
 if compiler_id == 'gcc' or compiler_id == 'clang'
     extra_warning_args += [
-         '-Wchar-subscripts',
-         '-Winit-self',
-         '-Wmain',
-         '-Wmissing-include-dirs',
-         '-Wswitch-default',
-         '-Wswitch-enum',
-         '-Wunused',
-         '-Wunused-parameter',
-         '-Wunused-variable',
-         '-Wuninitialized',
-         '-Wunknown-pragmas',
-         '-Wstrict-overflow=5',
-         '-Wmissing-format-attribute',
-         '-Wfloat-equal',
-         '-Wshadow',
-         '-Wpointer-arith',
-         '-Wundef',
-         '-Wunused-macros',
-         '-Wcast-qual',
-         '-Wwrite-strings',
-         '-Wconversion',
-         '-Wdangling-else',
-         '-Wdate-time',
-         '-Wmissing-declarations',
-         '-Wpacked',
-         '-Wredundant-decls',
-         '-Winline',
-         '-Wdisabled-optimization',
-         '-Winvalid-pch',
-         '-Wmissing-noreturn',
-         '-Wunreachable-code']
+        '-Wchar-subscripts',
+        '-Winit-self',
+        '-Wmain',
+        '-Wmissing-include-dirs',
+        '-Wswitch-default',
+        '-Wswitch-enum',
+        '-Wunused',
+        '-Wunused-parameter',
+        '-Wunused-variable',
+        '-Wuninitialized',
+        '-Wunknown-pragmas',
+        '-Wstrict-overflow=5',
+        '-Wmissing-format-attribute',
+        '-Wfloat-equal',
+        '-Wshadow',
+        '-Wpointer-arith',
+        '-Wundef',
+        '-Wunused-macros',
+        '-Wcast-qual',
+        '-Wwrite-strings',
+        '-Wconversion',
+        '-Wdangling-else',
+        '-Wdate-time',
+        '-Wmissing-declarations',
+        '-Wpacked',
+        '-Wredundant-decls',
+        '-Winline',
+        '-Wdisabled-optimization',
+        '-Winvalid-pch',
+        '-Wmissing-noreturn',
+        '-Wunreachable-code',
+    ]
 
     extra_warning_args += [
-         '-Wformat',
-         '-Wformat=2',
-         '-Wformat-nonliteral',
-         '-Wformat-security',
-         '-Wformat-y2k',
-         '-Wcast-align']
+        '-Wformat',
+        '-Wformat=2',
+        '-Wformat-nonliteral',
+        '-Wformat-security',
+        '-Wformat-y2k',
+        '-Wcast-align',
+    ]
 
     if compiler.has_argument('-Wno-gnu-zero-variadic-macro-arguments')
-         extra_warning_args += ['-Wno-gnu-zero-variadic-macro-arguments']
+        extra_warning_args += ['-Wno-gnu-zero-variadic-macro-arguments']
     endif
     if compiler.has_argument('-Wnull-dereference')
-         extra_warning_args += ['-Wnull-dereference']
+        extra_warning_args += ['-Wnull-dereference']
     endif
     if compiler.has_argument('-Wno-deprecated-copy-with-user-provided-copy')
-         extra_warning_args += ['-Wno-deprecated-copy-with-user-provided-copy']
+        extra_warning_args += ['-Wno-deprecated-copy-with-user-provided-copy']
     endif
 
     extra_warning_args += ['-Wno-declaration-after-statement']
@@ -109,17 +117,21 @@ add_project_arguments(
         '-fno-builtin',
         '-ftrapv',
         '-funwind-tables',
-        '-fno-omit-frame-pointer'
+        '-fno-omit-frame-pointer',
     ],
-    language : 'c')
+    language: 'c',
+)
 
-add_project_link_arguments([
-    '-Wl,--gc-sections',
-    '-Wl,-Map=output.map'],
-    language : 'c')
+add_project_link_arguments(
+    ['-Wl,--gc-sections', '-Wl,-Map=output.map'],
+    language: 'c',
+)
 
 
-GENERATE_LIB_SIZES = find_program('tools' / 'generate_lib_sizes.py', native: true)
+GENERATE_LIB_SIZES = find_program(
+    'tools' / 'generate_lib_sizes.py',
+    native: true,
+)
 # Select the nm executable for the target object format from the cross file.
 NM = find_program('nm')
 
@@ -127,8 +139,16 @@ unit_test = get_option('unit_test')
 pal_backend = get_option('pal_backend')
 libraries_only = get_option('libraries_only')
 
-if libraries_only and (unit_test or pal_backend != 'stubs' or get_option('default_library') != 'static')
-    error('libraries_only requires unit_test=false, pal_backend=stubs and default_library=static')
+if libraries_only and (
+    unit_test
+    or pal_backend != 'stubs'
+    or get_option(
+    'default_library',
+    ) != 'static'
+)
+    error(
+        'libraries_only requires unit_test=false, pal_backend=stubs and default_library=static',
+    )
 endif
 
 if unit_test
@@ -165,7 +185,6 @@ subdir('apps' / 'examples')
 
 files_to_check = run_command(
     FIND,
-
     meson.project_source_root() / 'libs' / 'ao',
     meson.project_source_root() / 'libs' / 'coro',
     meson.project_source_root() / 'libs' / 'bit',
@@ -197,7 +216,7 @@ run_target(
         '--style=file',
         '-i',
         files_to_check,
-    ]
+    ],
 )
 
 run_target(
@@ -209,7 +228,7 @@ run_target(
         files_to_check,
         '--dry-run',
         '--Werror',
-    ]
+    ],
 )
 
 compdb_tidy = custom_target(
@@ -219,8 +238,8 @@ compdb_tidy = custom_target(
         FILTER_COMPDB,
         meson.project_build_root() / 'compile_commands.json',
         '@OUTPUT@',
-        '-fno-trapv'
-    ]
+        '-fno-trapv',
+    ],
 )
 
 run_target(
@@ -229,7 +248,8 @@ run_target(
         RUN_CLANG_TIDY,
         '-clang-tidy-binary',
         CLANG_TIDY,
-        '-j', '@0@'.format(run_command('nproc', check: true).stdout().strip()),
+        '-j',
+        '@0@'.format(run_command('nproc', check: true).stdout().strip()),
         '-use-color',
         '-quiet',
         '-p',
@@ -256,7 +276,9 @@ run_target(
         '--suppress=*:@0@/subprojects/*'.format(meson.project_source_root()),
         '--suppress=*:/opt/*',
         '--suppress=*:/usr/*',
-        '--project=@0@'.format(meson.project_build_root() / 'compile_commands.json')
+        '--project=@0@'.format(
+            meson.project_build_root() / 'compile_commands.json',
+        ),
     ],
 )
 
@@ -276,7 +298,7 @@ run_target(
         '-Xiwyu',
         '--no_comments',
         '-Xiwyu',
-        '--no_fwd_decls'
+        '--no_fwd_decls',
     ],
 )
 
@@ -300,38 +322,40 @@ doxyfile = configure_file(
     configuration: {
         'SOURCE_ROOT': meson.project_source_root(),
         'OUTPUT_DIR': meson.project_build_root(),
-    }
+    },
 )
 
 run_target(
     'doxygen',
-    command: [
-        DOXYGEN,
-        doxyfile.full_path()
-    ],
+    command: [DOXYGEN, doxyfile.full_path()],
 )
 
 sphinx_cfg = configuration_data()
 sphinx_cfg.set_quoted('DOXYGEN_PATH_XML', meson.project_build_root() / 'xml')
-sphinx_cfg.set_quoted('HTML_STATIC_PATH', meson.project_source_root() / 'docs' / '_static')
+sphinx_cfg.set_quoted(
+    'HTML_STATIC_PATH',
+    meson.project_source_root() / 'docs' / '_static',
+)
 
 configure_file(
     input: 'docs' / 'conf.py.in',
     output: 'conf.py',
-    configuration: sphinx_cfg
+    configuration: sphinx_cfg,
 )
 
 run_target(
     'sphinx',
     command: [
         SPHINX,
-        '-n',      # nit-picky mode
-        '--color', # emit colored output
-        '-W',      # turn warnings to errors
-        '-T',      # show full traceback on exception
-        '-b', 'html',
-        '-c', meson.project_build_root(),              # path to conf.py
-        meson.project_source_root() / 'docs',          # source dir
-        meson.project_build_root() / 'docs' / 'sphinx' # output dir
+        '-n',  # nit-picky mode
+        '--color',  # emit colored output
+        '-W',  # turn warnings to errors
+        '-T',  # show full traceback on exception
+        '-b',
+        'html',
+        '-c',
+        meson.project_build_root(),  # path to conf.py
+        meson.project_source_root() / 'docs',  # source dir
+        meson.project_build_root() / 'docs' / 'sphinx',  # output dir
     ],
 )

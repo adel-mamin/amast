@@ -31,16 +31,16 @@ libpal = library('pal', [pal_src], include_directories: inc)
 libpal_ext_dep += [dependency('threads')]
 
 libpal_dep = declare_dependency(
-    link_with : libpal,
-    include_directories : inc,
-    dependencies: libpal_ext_dep
+    link_with: libpal,
+    include_directories: inc,
+    dependencies: libpal_ext_dep,
 )
 
 libassert = library(
     'assert',
     ['assert.c'],
-    c_args : ['-DAM_ASSERT_FAILURE_ENABLED=1'],
+    c_args: ['-DAM_ASSERT_FAILURE_ENABLED=1'],
     dependencies: [libcommon_dep, libpal_dep],
 )
-libassert_dep = declare_dependency(link_with : libassert)
+libassert_dep = declare_dependency(link_with: libassert)
 

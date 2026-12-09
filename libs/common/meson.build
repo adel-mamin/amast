@@ -27,14 +27,14 @@
 libthrottler = library(
     'throttler',
     ['throttler.c'],
-    include_directories: [inc, '.']
+    include_directories: [inc, '.'],
 )
 
-libcommon_dep = declare_dependency(include_directories : inc)
+libcommon_dep = declare_dependency(include_directories: inc)
 
 libthrottler_dep = declare_dependency(
-    link_with : libthrottler,
-    include_directories : inc
+    link_with: libthrottler,
+    include_directories: inc,
 )
 
 if unit_test
@@ -42,7 +42,7 @@ if unit_test
         'common',
         ['test.c', 'assert.c'],
         include_directories: inc,
-        dependencies : [libthrottler_dep]
+        dependencies: [libthrottler_dep],
     )
     test('common', e)
 endif

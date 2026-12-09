@@ -26,16 +26,13 @@
 
 timer_src = [files('timer.c')]
 
-libtimer = library(
-    'timer',
-    [timer_src],
-    include_directories: inc
-)
+libtimer = library('timer', [timer_src], include_directories: inc)
 
 libtimer_dep = declare_dependency(
     link_with: [libdlist],
     sources: timer_src,
-    include_directories : inc)
+    include_directories: inc,
+)
 
 libraries += libtimer
 
@@ -43,11 +40,12 @@ if unit_test
     e = executable(
         'timer',
         ['timer.c', 'test.c', dlist_src],
-        dependencies : [
+        dependencies: [
             libonesize_dep,
             libevent_dep,
             libassert_dep,
         ],
-        include_directories: inc)
+        include_directories: inc,
+    )
     test('timer', e)
 endif

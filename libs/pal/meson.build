@@ -30,10 +30,6 @@ if pal_backend == 'stubs'
     subdir('stubs')
 elif pal_backend == 'posix'
     subdir('posix')
-elif pal_backend == 'win'
-    subdir('win')
-elif pal_backend == 'freertos'
-    subdir('freertos')
 elif pal_backend == 'libuv'
     subdir('libuv')
 endif
@@ -42,11 +38,11 @@ if unit_test and pal_backend != 'stubs'
     e = executable(
         'pal',
         ['test.c'],
-        dependencies : [
+        dependencies: [
             libpal_dep,
             libassert_dep,
         ],
-        include_directories: inc
+        include_directories: inc,
     )
     test('pal', e)
 
@@ -61,7 +57,7 @@ if unit_test and pal_backend != 'stubs'
                 pal_backend == 'libuv' ? ['-std=gnu11'] : [],
             ],
             dependencies: libpal_ext_dep,
-            include_directories: inc
+            include_directories: inc,
         )
         test('pal_small', e)
     endif

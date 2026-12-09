@@ -18,6 +18,7 @@ setup_libuv = "meson setup builds/libuv -Dpal_backend=libuv"
 setup_libuv_test = "meson setup builds/libuv_test -Dunit_test=true -Dpal_backend=libuv -Dbuildtype=debug -Db_lto=false"
 
 style = "meson compile -C builds/stubs style"
+style_meson = "meson format -i -r"
 cspell = "meson compile -C builds/stubs cspell"
 cppcheck_stubs = "meson compile -C builds/stubs cppcheck"
 cppcheck_posix = "meson compile -C builds/posix cppcheck"
@@ -57,7 +58,7 @@ libuv_test = { depends-on = ["setup_libuv_test", "test_libuv_test"] }
 
 docs = { depends-on = ["setup_stubs", "doxygen", "sphinx"] }
 
-all = { depends-on = ["stubs", "posix", "posix_test", "libuv", "libuv_test", "docs"] }
+all = { depends-on = ["stubs", "posix", "posix_test", "libuv", "libuv_test", "docs", "style_meson"] }
 
 [dependencies]
 meson = ">=1.11.1,<2"

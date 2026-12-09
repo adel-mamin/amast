@@ -26,16 +26,9 @@
 
 slist_src = [files('slist.c')]
 
-libslist = library(
-    'slist',
-    [slist_src],
-    include_directories: [inc]
-)
+libslist = library('slist', [slist_src], include_directories: [inc])
 
-libslist_dep = declare_dependency(
-    sources: slist_src,
-    include_directories : [inc]
-)
+libslist_dep = declare_dependency(sources: slist_src, include_directories: [inc])
 
 libraries += libslist
 

@@ -1,3 +1,3 @@
 option('unit_test', type: 'boolean', value: false)
-option('pal_backend', type: 'combo', choices: ['stubs', 'posix', 'win', 'freertos', 'libuv'], value: 'posix')
+option('pal_backend', type: 'combo', choices: ['stubs', 'posix', 'libuv'], value: 'posix')
 option('libraries_only', type: 'boolean', value: false, description: 'Build static libraries and size reports only')

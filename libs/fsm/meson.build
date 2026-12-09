@@ -30,42 +30,36 @@ libfsm = library(
     'fsm',
     [fsm_src],
     c_args: ['-fno-sanitize=all', '-Os', '-fno-trapv'],
-    include_directories : [inc]
+    include_directories: [inc],
 )
 
-libfsm_dep = declare_dependency(
-    sources: fsm_src,
-    include_directories : [inc]
-)
+libfsm_dep = declare_dependency(sources: fsm_src, include_directories: [inc])
 
 libraries += libfsm
 
 if unit_test
     e = executable(
         'history',
-        [
-            'tests' / 'history.c'
-        ],
+        ['tests' / 'history.c'],
         dependencies: [libfsm_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('history', e, suite: 'fsm')
 
     e = executable(
         'redispatch',
-        [
-            'tests'/ 'redispatch.c'
-        ],
+        ['tests' / 'redispatch.c'],
         dependencies: [libfsm_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('redispatch', e, suite: 'fsm')
 
     e = executable(
         'dtor',
-        [
-            'tests'/ 'dtor.c'
-        ],
+        ['tests' / 'dtor.c'],
         dependencies: [libfsm_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('dtor', e, suite: 'fsm')
 
     e = executable(
@@ -74,7 +68,8 @@ if unit_test
             'tests' / 'reenter.c',
         ],
         dependencies: [libfsm_dep, libstr_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('reenter', e, suite: 'fsm')
 
     e = executable(
@@ -83,6 +78,7 @@ if unit_test
             'tests' / 'event_queue.c',
         ],
         dependencies: [libstr_dep, libfsm_dep, libevent_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('event_queue', e, suite: 'fsm')
 endif

@@ -30,12 +30,12 @@ libringbuf = library(
     'ringbuf',
     [ringbuf_src],
     c_args: ['-fno-sanitize=all', '-Os', '-fno-trapv'],
-    include_directories : [inc]
+    include_directories: [inc],
 )
 
 libringbuf_dep = declare_dependency(
     sources: ringbuf_src,
-    include_directories : [inc]
+    include_directories: [inc],
 )
 
 libraries += libringbuf
@@ -43,11 +43,9 @@ libraries += libringbuf
 if unit_test
     e = executable(
         'ringbuf',
-        [
-            'test.c'
-        ],
+        ['test.c'],
         dependencies: [libringbuf_dep, libassert_dep],
-        include_directories: [include_directories('.')]
+        include_directories: [include_directories('.')],
     )
     test('ringbuf', e, suite: 'ringbuf')
 endif

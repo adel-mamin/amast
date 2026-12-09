@@ -22,6 +22,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Add `AM_TASK_NUM_MAX` to `amast_config.h`
 - Add small ringbuf optimization
 - Add Cortex-M0 size figures to README.md
+- Add meson build files styling
 
 ### Changed
 

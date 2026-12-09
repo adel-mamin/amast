@@ -25,7 +25,7 @@
 #
 
 libcoro_dep = declare_dependency(
-    include_directories : [inc, include_directories('.')]
+    include_directories: [inc, include_directories('.')],
 )
 
 if unit_test

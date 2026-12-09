@@ -32,27 +32,27 @@ ao_src_preemptive = [files('preemptive' / 'port.c')]
 libao_cooperative = library(
     'ao_cooperative',
     [ao_src, ao_src_cooperative],
-    c_args : ['-Os', '-fno-trapv'],
-    include_directories: [inc, '.']
+    c_args: ['-Os', '-fno-trapv'],
+    include_directories: [inc, '.'],
 )
 
 libao_preemptive = library(
     'ao_preemptive',
     [ao_src, ao_src_preemptive],
-    c_args : ['-Os', '-fno-trapv'],
-    include_directories: [inc, '.']
+    c_args: ['-Os', '-fno-trapv'],
+    include_directories: [inc, '.'],
 )
 
 libao_cooperative_dep = declare_dependency(
     sources: [ao_src, ao_src_cooperative],
     dependencies: [libevent_dep, libtimer_dep, libbit_dep],
-    include_directories: [inc, '.']
+    include_directories: [inc, '.'],
 )
 
 libao_preemptive_dep = declare_dependency(
     sources: [ao_src, ao_src_preemptive],
     dependencies: [libevent_dep, libtimer_dep, libbit_dep],
-    include_directories: [inc, '.']
+    include_directories: [inc, '.'],
 )
 
 libraries += libao_cooperative
@@ -61,25 +61,22 @@ libraries += libao_preemptive
 if pal_backend != 'stubs'
     e = executable(
         'minimal_preemptive',
-        [
-            'tests' / 'minimal.c'
-        ],
+        ['tests' / 'minimal.c'],
         c_args: ['-DAM_TEST_PREEMPTIVE'],
         dependencies: [
             libao_preemptive_dep,
             libpal_dep,
             libassert_dep,
             libevent_dep,
-            libhsm_dep
+            libhsm_dep,
         ],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('minimal_preemptive', e, suite: 'ao')
 
     e = executable(
         'minimal_cooperative',
-        [
-            'tests' / 'minimal.c'
-        ],
+        ['tests' / 'minimal.c'],
         dependencies: [
             libao_cooperative_dep,
             libpal_dep,
@@ -88,14 +85,16 @@ if pal_backend != 'stubs'
             libevent_dep,
             libhsm_dep,
         ],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('minimal_cooperative', e, suite: 'ao')
 
     e = executable(
         'priority_cooperative',
         ['tests' / 'priority.c'],
         c_args: ['-DAM_AO_NUM_MAX=2', '-DAM_EVT_HANDLERS_NUM_MAX=2'],
-        dependencies: [libao_cooperative_dep, libpal_dep])
+        dependencies: [libao_cooperative_dep, libpal_dep],
+    )
     test('priority_cooperative', e, suite: 'ao')
     test('priority_duplicate_cooperative', e, args: ['--duplicate'], suite: 'ao')
     test('priority_exhausted_cooperative', e, args: ['--exhausted'], suite: 'ao')
@@ -104,7 +103,8 @@ if pal_backend != 'stubs'
         'priority_fresh_id_cooperative',
         ['tests' / 'priority.c'],
         c_args: ['-DAM_AO_NUM_MAX=3', '-DAM_EVT_HANDLERS_NUM_MAX=3'],
-        dependencies: [libao_cooperative_dep, libpal_dep])
+        dependencies: [libao_cooperative_dep, libpal_dep],
+    )
     test('priority_fresh_id_cooperative', e, suite: 'ao')
 
     if pal_backend == 'posix' or pal_backend == 'libuv'
@@ -123,7 +123,8 @@ if pal_backend != 'stubs'
                 pal_backend == 'libuv' ? ['-std=gnu11'] : [],
             ],
             dependencies: [libao_cooperative_dep, libpal_ext_dep],
-            include_directories: inc)
+            include_directories: inc,
+        )
         test('capacity_cooperative', e, suite: 'ao')
     endif
 
@@ -135,14 +136,18 @@ if pal_backend != 'stubs'
             '-DAM_AO_NUM_MAX=2',
             '-DAM_EVT_HANDLERS_NUM_MAX=2',
         ],
-        dependencies: [libao_preemptive_dep, libpal_dep, libassert_dep, libhsm_dep])
+        dependencies: [
+            libao_preemptive_dep,
+            libpal_dep,
+            libassert_dep,
+            libhsm_dep,
+        ],
+    )
     test('priority_preemptive', e, suite: 'ao')
 
     e = executable(
         'publish_cooperative',
-        [
-            'tests' / 'publish.c'
-        ],
+        ['tests' / 'publish.c'],
         dependencies: [
             libao_cooperative_dep,
             libpal_dep,
@@ -151,14 +156,13 @@ if pal_backend != 'stubs'
             libstr_dep,
             libhsm_dep,
         ],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('publish_cooperative', e, suite: 'ao')
 
     e = executable(
         'stop_preemptive',
-        [
-            'tests' / 'stop.c'
-        ],
+        ['tests' / 'stop.c'],
         dependencies: [
             libao_preemptive_dep,
             libpal_dep,
@@ -166,14 +170,13 @@ if pal_backend != 'stubs'
             libbit_dep,
             libhsm_dep,
         ],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('stop_preemptive', e, suite: 'ao')
 
     e = executable(
         'stop_cooperative',
-        [
-            'tests' / 'stop.c'
-        ],
+        ['tests' / 'stop.c'],
         dependencies: [
             libao_cooperative_dep,
             libpal_dep,
@@ -182,7 +185,8 @@ if pal_backend != 'stubs'
             libevent_dep,
             libhsm_dep,
         ],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('stop_cooperative', e, suite: 'ao')
 
     e = executable(
@@ -193,21 +197,30 @@ if pal_backend != 'stubs'
             libpal_dep,
             libassert_dep,
         ],
-        include_directories: [include_directories('tests')]
+        include_directories: [include_directories('tests')],
     )
     test('publish_shared_preemptive', e, suite: 'ao')
 
     foreach mode : ['cooperative', 'preemptive']
         ao_dep = mode == 'cooperative' ? libao_cooperative_dep : libao_preemptive_dep
-        foreach name : ['timer', 'empty', 'init_stop', 'crash_dump', 'timer_race']
+        foreach name : [
+            'timer',
+            'empty',
+            'init_stop',
+            'crash_dump',
+            'timer_race',
+        ]
             e = executable(
                 name + '_' + mode,
                 ['tests' / (name + '.c'), 'tests' / 'regression.c'],
                 c_args: [
-                    (name == 'init_stop' and mode == 'preemptive') ? ['-DAM_TEST_PREEMPTIVE'] : [],
+                    (name == 'init_stop' and mode == 'preemptive') ? [
+                        '-DAM_TEST_PREEMPTIVE',
+                    ] : [],
                 ],
                 dependencies: [ao_dep, libpal_dep, libassert_dep],
-                include_directories: [include_directories('tests')])
+                include_directories: [include_directories('tests')],
+            )
             test(name + '_' + mode, e, suite: 'ao')
         endforeach
         # Provide our own assertion hook for the optional negative test.
@@ -215,7 +228,8 @@ if pal_backend != 'stubs'
             'timer_cfg_' + mode,
             ['tests' / 'timer_cfg.c', 'tests' / 'regression.c'],
             dependencies: [ao_dep, libpal_dep],
-            include_directories: [include_directories('tests')])
+            include_directories: [include_directories('tests')],
+        )
         test('timer_cfg_' + mode, e, suite: 'ao')
         test('timer_cfg_invalid_' + mode, e, args: ['--invalid'], suite: 'ao')
     endforeach

@@ -37,12 +37,12 @@ libhsm = library(
     'hsm',
     [hsm_src],
     c_args: ['-fno-sanitize=all', '-Os', '-fno-trapv'],
-    include_directories: [inc, hsm_inc]
+    include_directories: [inc, hsm_inc],
 )
 
 libhsm_dep = declare_dependency(
     sources: [hsm_src],
-    include_directories: [inc, hsm_inc]
+    include_directories: [inc, hsm_inc],
 )
 
 libhsm_test_dep = declare_dependency(
@@ -50,7 +50,7 @@ libhsm_test_dep = declare_dependency(
         files(
             'tests' / 'regular' / 'regular.c',
             'tests' / 'submachine' / 'calc' / 'calc.c',
-            'tests' / 'submachine' / 'complex' / 'submachine.c'
+            'tests' / 'submachine' / 'complex' / 'submachine.c',
         ),
     ],
 )
@@ -58,50 +58,66 @@ libhsm_test_dep = declare_dependency(
 libraries += libhsm
 
 if unit_test
-    foreach name : ['hsm_top_as_nca', 'deep_state', 'redispatch', 'dtor', 'history', 'reenter', 'event_queue', 'defer']
+    foreach name : [
+        'hsm_top_as_nca',
+        'deep_state',
+        'redispatch',
+        'dtor',
+        'history',
+        'reenter',
+        'event_queue',
+        'defer',
+    ]
         e = executable(
             name,
             ['tests' / (name + '.c')],
-            dependencies: [libhsm_dep, libhsm_test_dep, libstr_dep, libassert_dep, libevent_dep],
-            include_directories: [include_directories('tests')])
+            dependencies: [
+                libhsm_dep,
+                libhsm_test_dep,
+                libstr_dep,
+                libassert_dep,
+                libevent_dep,
+            ],
+            include_directories: [include_directories('tests')],
+        )
         test(name, e, suite: 'hsm')
     endforeach
 
     e = executable(
         'regular',
-        [
-            'tests' / 'regular' / 'test.c'
-        ],
+        ['tests' / 'regular' / 'test.c'],
         dependencies: [libhsm_dep, libhsm_test_dep, libstr_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('regular', e, suite: 'hsm')
 
     e = executable(
         'submachine-basic',
-        [
-            'tests' / 'submachine' / 'basic' / 'test.c'
-        ],
+        ['tests' / 'submachine' / 'basic' / 'test.c'],
         dependencies: [libhsm_dep, libhsm_test_dep, libstr_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('submachine-basic', e, suite: 'hsm')
 
     e = executable(
         'submachine-complex',
-        [
-            'tests' / 'submachine' / 'complex' / 'test.c'
-        ],
+        ['tests' / 'submachine' / 'complex' / 'test.c'],
         dependencies: [libhsm_dep, libhsm_test_dep, libstr_dep, libassert_dep],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('submachine-complex', e, suite: 'hsm')
 
     e = executable(
         'submachine-calc',
-        [
-            'tests' / 'submachine' / 'calc' / 'test.c'
-        ],
+        ['tests' / 'submachine' / 'calc' / 'test.c'],
         dependencies: [
-            libhsm_dep, libhsm_test_dep, libstr_dep, libm_dep, libassert_dep
+            libhsm_dep,
+            libhsm_test_dep,
+            libstr_dep,
+            libm_dep,
+            libassert_dep,
         ],
-        include_directories: [include_directories('tests')])
+        include_directories: [include_directories('tests')],
+    )
     test('submachine-calc', e, suite: 'hsm')
 endif

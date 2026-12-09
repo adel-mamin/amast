@@ -49,10 +49,11 @@ library_sizes_rst = custom_target(
     output: 'library_sizes.rst',
     command: [
         GENERATE_LIB_SIZES,
-        '--nm', NM,
+        '--nm',
+        NM,
         '@OUTPUT@',
         '@INPUT@',
     ],
-    build_by_default: true
+    build_by_default: true,
 )
 

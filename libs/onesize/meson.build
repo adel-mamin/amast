@@ -30,12 +30,12 @@ libonesize = library(
     'onesize',
     [onesize_src],
     c_args: ['-fno-sanitize=all', '-Os', '-fno-trapv'],
-    include_directories: [inc]
+    include_directories: [inc],
 )
 
 libonesize_dep = declare_dependency(
     sources: onesize_src,
-    include_directories : [inc]
+    include_directories: [inc],
 )
 
 libraries += libonesize

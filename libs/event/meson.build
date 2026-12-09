@@ -24,25 +24,27 @@
 # SOFTWARE.
 #
 
-event_src = [files(
-  'event_async.c',
-  'event_pool.c',
-  'event_queue.c',
-  'event_sync.c',
-  'event.c')
+event_src = [
+    files(
+        'event.c',
+        'event_async.c',
+        'event_pool.c',
+        'event_queue.c',
+        'event_sync.c',
+    ),
 ]
 
 libevent = library(
     'event',
     [event_src],
     c_args: ['-fno-sanitize=all', '-Os', '-fno-trapv'],
-    include_directories: [inc]
+    include_directories: [inc],
 )
 
 libevent_dep = declare_dependency(
     sources: [event_src],
     dependencies: [libonesize_dep],
-    include_directories: [inc]
+    include_directories: [inc],
 )
 
 libraries += libevent
@@ -52,12 +54,12 @@ if unit_test
         'event',
         ['test.c'],
         c_args: ['-DAM_EVENT_POOLS_NUM_MAX=31'],
-        dependencies : [
+        dependencies: [
             libonesize_dep,
             libevent_dep,
             libbit_dep,
         ],
-        include_directories: inc
+        include_directories: inc,
     )
     test('event', e)
 
@@ -66,7 +68,7 @@ if unit_test
         ['test.c'],
         c_args: ['-DAM_EVENT_POOLS_NUM_MAX=31', '-DAM_EVT_HANDLERS_NUM_MAX=2'],
         dependencies: [libonesize_dep, libevent_dep, libbit_dep],
-        include_directories: inc
+        include_directories: inc,
     )
     test('event_small_hub', e)
     foreach name : [

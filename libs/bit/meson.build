@@ -26,22 +26,15 @@
 
 bit_src = [files('bit.c')]
 
-libbit = library(
-    'bit',
-    [bit_src],
-    include_directories : [inc]
-)
-libbit_dep = declare_dependency(
-    link_with : libbit,
-    include_directories : [inc]
-)
+libbit = library('bit', [bit_src], include_directories: [inc])
+libbit_dep = declare_dependency(link_with: libbit, include_directories: [inc])
 
 if unit_test
     e = executable(
         'bit',
         ['test.c'],
         dependencies: [libbit_dep, libassert_dep],
-        include_directories: inc
+        include_directories: inc,
     )
     test('bit', e)
 endif
