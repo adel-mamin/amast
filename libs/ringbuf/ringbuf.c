@@ -219,9 +219,7 @@ void am_ringbuf_add_dropped(struct am_ringbuf* rb, int dropped) {
     AM_ASSERT(rb->buf);
     AM_ASSERT(dropped >= 0);
 
-    unsigned d = AM_ATOMIC_LOAD_N(&rb->dropped);
-    d += (unsigned)dropped;
-    AM_ATOMIC_STORE_N(&rb->dropped, d);
+    AM_ATOMIC_FETCH_ADD(&rb->dropped, (unsigned)dropped);
 }
 
 unsigned am_ringbuf_get_dropped(const struct am_ringbuf* rb) {

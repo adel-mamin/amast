@@ -41,6 +41,7 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 - Rework `am_ao_crash_dump_event_queues_unsafe()`
 - Rework priorities
 - Disable sync and async event handler ID reuse
+- Rework `am_ringbuf_add_dropped()`
 
 ### Fixed
 
