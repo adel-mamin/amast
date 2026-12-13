@@ -58,13 +58,11 @@ amast_src = custom_target(
     input : [files_txt],
     output : [
         'amast.c',              # 0
-        'amast_freertos.c',     # 2
-        'amast_posix.c',        # 3
-        'amast_zephyr.c',       # 4
-        'amast_libuv.c',        # 5
-        'amast_cooperative.c',  # 6
-        'amast_preemptive.c',   # 7
-        'amast.h',              # 8
+        'amast_posix.c',        # 1
+        'amast_libuv.c',        # 2
+        'amast_cooperative.c',  # 3
+        'amast_preemptive.c',   # 4
+        'amast.h',              # 5
     ],
     command : [
         amast_exe, '-f', '@INPUT@', '-o', '@OUTDIR@' , '&&',
@@ -87,8 +85,6 @@ custom_target(
     amast_src[3] +
     amast_src[4] +
     amast_src[5] +
-    amast_src[6] +
-    amast_src[7] +
     amast_cfg +
     amast_makefile,
     depends: [amast_src, amast_makefile],
