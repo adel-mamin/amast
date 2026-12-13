@@ -7,6 +7,8 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 
 ## [Unreleased]
 
+## v0.18.0 - 13-December-2026
+
 ### Added
 
 - Add `am_fsm_dispatch_id()` and `am_hsm_dispatch_id()` APIs
