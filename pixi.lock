@@ -2,7 +2,7 @@ version: 7
 platforms:
 - name: linux-64
   virtual-packages:
-  - __unix=0=0
+  - __unix=0
   - __linux=4.18
   - __glibc=2.28
   - __archspec=0=x86_64
@@ -210,6 +210,7 @@ environments:
       - conda: https://conda.anaconda.org/memfault/linux-64/gcc-arm-none-eabi-10.3.2021.10-0.tar.bz2
       - pypi: https://files.pythonhosted.org/packages/08/8f/f26dd61b92176c4cba6b7898ca2875e7dfc29263d8e1b3b63d6acf81434f/sphinxcontrib_plantuml-0.31.tar.gz
       - pypi: https://files.pythonhosted.org/packages/2c/bc/d67ef1e11ed6e6343c135bf605aa9d5734ff0cc77eb42a2a41f182abc9d9/breathe-4.36.0-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/3e/af/14808e33e04dec4a4402f9cc7873f8a19d6673ebad860f8f53d8cfe7e022/manyan-0.26.0-py3-none-manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/46/b4/21180f6fbbf7ed2043bc353608c7b9cc6f7b3d342ad8c287a097e5ca8477/setuptools_scm-10.2.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/5d/40/e1e72872c6354b306daef1703549e8e83b4d43cfea356311bf722a043752/setuptools-83.0.0-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/85/9e/1f06f4ddc3a74ccfe0877490caaf4a5233e65401160afc8cb13207815f5e/vcs_versioning-2.2.2-py3-none-any.whl
@@ -3238,6 +3239,11 @@ packages:
   - sphinx-csharp ; extra == 'lint'
   - pytest>=8.0 ; extra == 'test'
   requires_python: '>=3.9'
+- pypi: https://files.pythonhosted.org/packages/3e/af/14808e33e04dec4a4402f9cc7873f8a19d6673ebad860f8f53d8cfe7e022/manyan-0.26.0-py3-none-manylinux_2_17_x86_64.whl
+  name: manyan
+  version: 0.26.0
+  sha256: 512933dc834204844a91c4317792dabda1a9c336eb898623a6c52462a6e3e82b
+  requires_python: '>=3.8'
 - pypi: https://files.pythonhosted.org/packages/46/b4/21180f6fbbf7ed2043bc353608c7b9cc6f7b3d342ad8c287a097e5ca8477/setuptools_scm-10.2.0-py3-none-any.whl
   name: setuptools-scm
   version: 10.2.0
