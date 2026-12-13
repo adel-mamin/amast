@@ -214,6 +214,8 @@ Event API documentation.
 
 The source code of the corresponding header file is in `event.h <https://github.com/adel-mamin/amast/blob/main/libs/event/event.h>`_.
 
+.. doxygendefine:: AM_EVT_HANDLERS_NUM_MAX
+
 .. doxygendefine:: AM_EVT_EMPTY
 
 .. doxygendefine:: AM_EVT_INIT
@@ -225,6 +227,8 @@ The source code of the corresponding header file is in `event.h <https://github.
 .. doxygendefine:: AM_EVT_USER
 
 .. doxygendefine:: AM_EVT_SUB_COUNT
+
+.. doxygendefine:: AM_EVENT_PUBLISHER_ID_NONE
 
 .. doxygendefine:: AM_EVENT_POOLS_NUM_MAX
 
@@ -239,6 +243,8 @@ The source code of the corresponding header file is in `event.h <https://github.
 .. doxygenstruct:: am_event_queue_policy
 
 .. doxygenstruct:: am_event_async_hub
+
+.. doxygenstruct:: am_event_subscription
 
 .. doxygentypedef:: am_event_handler_fn
 
@@ -420,6 +426,8 @@ The source code of the corresponding header file is in `hsm.h <https://github.co
 
 .. doxygenfunction:: am_hsm_dispatch
 
+.. doxygenfunction:: am_hsm_dispatch_id
+
 .. doxygenfunction:: am_hsm_dispatch_cb
 
 .. doxygenfunction:: am_hsm_is_in
@@ -433,6 +441,8 @@ The source code of the corresponding header file is in `hsm.h <https://github.co
 .. doxygenfunction:: am_hsm_init
 
 .. doxygenfunction:: am_hsm_deinit
+
+.. doxygenfunction:: am_hsm_deinit_cb
 
 .. doxygenfunction:: am_hsm_start
 
@@ -461,6 +471,8 @@ The source code of the corresponding header file is in `fsm.h <https://github.co
 
 .. doxygenfunction:: am_fsm_dispatch
 
+.. doxygenfunction:: am_fsm_dispatch_id
+
 .. doxygenfunction:: am_fsm_dispatch_cb
 
 .. doxygenfunction:: am_fsm_is_in
@@ -470,6 +482,8 @@ The source code of the corresponding header file is in `fsm.h <https://github.co
 .. doxygenfunction:: am_fsm_init
 
 .. doxygenfunction:: am_fsm_deinit
+
+.. doxygenfunction:: am_fsm_deinit_cb
 
 .. doxygenfunction:: am_fsm_start
 
@@ -490,8 +504,6 @@ The source code of the corresponding header file is in `ao.h <https://github.com
    :members:
 
 .. doxygendefine:: AM_AO_NUM_MAX
-
-.. doxygenstruct:: am_event_subscription
 
 .. doxygenfunction:: am_ao_publish_exclude_x
 
@@ -546,6 +558,10 @@ The source code of the corresponding header file is in `ao.h <https://github.com
 
 .. doxygenfunction:: am_ao_get_own_prio
 
+.. doxygenfunction:: am_ao_timer_tick
+
+.. doxygenfunction:: am_ao_timer_tick_cb
+
 .. _pal_api:
 
 PAL
@@ -567,8 +583,7 @@ The source code of the corresponding header file is in `pal.h <https://github.co
 
 .. doxygendefine:: AM_TIMEBASE_DEFAULT
 
-.. doxygenstruct:: am_ticker_cfg
-   :members:
+.. doxygendefine:: AM_TIMEBASE_MS
 
 .. doxygenfunction:: am_pal_global_init
 
@@ -632,6 +647,9 @@ The source code of the corresponding header file is in `pal.h <https://github.co
 .. doxygenfunction:: am_on_idle
 
 .. doxygenfunction:: am_get_cpu_count
+
+.. doxygenstruct:: am_ticker_cfg
+   :members:
 
 .. doxygenfunction:: am_ticker_create
 
