@@ -7,6 +7,10 @@ and this project adheres to [0-based versioning](https://0ver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- Rename `am_pal_flush()` to `am_flush()`
+
 ## v0.18.0 - 13-December-2026
 
 ### Added

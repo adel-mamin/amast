@@ -106,7 +106,7 @@ AM_NORETURN void am_assert_failure(const char* file, int line) {
     );
     am_event_alloc_log_unsafe(&alloc, /*num=*/-1, log_pool);
     am_ao_crash_dump_event_queues_unsafe(/*num=*/-1, log_queue);
-    am_pal_flush();
+    am_flush();
     __builtin_trap();
 }
 

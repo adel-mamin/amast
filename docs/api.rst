@@ -642,7 +642,7 @@ The source code of the corresponding header file is in `pal.h <https://github.co
 
 .. doxygenfunction:: am_vprintff
 
-.. doxygenfunction:: am_pal_flush
+.. doxygenfunction:: am_flush
 
 .. doxygenfunction:: am_on_idle
 

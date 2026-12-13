@@ -120,7 +120,7 @@ int am_printff(const char* fmt, ...) {
     va_start(args, fmt);
     int rc = vprintf(fmt, args);
     va_end(args);
-    am_pal_flush();
+    am_flush();
     return rc;
 }
 
@@ -128,11 +128,11 @@ int am_vprintf(const char* fmt, va_list args) { return vprintf(fmt, args); }
 
 int am_vprintff(const char* fmt, va_list args) {
     int rc = vprintf(fmt, args);
-    am_pal_flush();
+    am_flush();
     return rc;
 }
 
-void am_pal_flush(void) {}
+void am_flush(void) {}
 
 int am_get_cpu_count(void) { return 1; }
 

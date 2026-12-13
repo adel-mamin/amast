@@ -362,7 +362,7 @@ AM_PRINTF(1, 0) int am_vprintf(const char* fmt, va_list args);
 AM_PRINTF(1, 0) int am_vprintff(const char* fmt, va_list args);
 
 /** Flush am_printf() intermediate buffer. */
-void am_pal_flush(void);
+void am_flush(void);
 
 /**
  * Block current task with am_task_wait() call.

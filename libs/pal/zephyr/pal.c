@@ -316,7 +316,7 @@ int am_vprintf(const char* fmt, va_list args) {
 int am_vprintff(const char* fmt, va_list args) { return am_vprintf(fmt, args); }
 
 /* Zephyr does not require an explicit flush for printk. */
-void am_pal_flush(void) {}
+void am_flush(void) {}
 
 void am_on_idle(void) {
     am_crit_exit();

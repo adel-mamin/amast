@@ -529,7 +529,7 @@ int am_vprintf(const char* fmt, va_list args) {
 int am_vprintff(const char* fmt, va_list args) {
     am_crit_enter();
     int rc = vprintf(fmt, args);
-    am_pal_flush();
+    am_flush();
     am_crit_exit();
     return rc;
 }
@@ -557,13 +557,13 @@ int am_printff(const char* fmt, ...) {
     va_start(args, fmt);
     am_crit_enter();
     int rc = vprintf(fmt, args);
-    am_pal_flush();
+    am_flush();
     am_crit_exit();
     va_end(args);
     return rc;
 }
 
-void am_pal_flush(void) { fflush(stdout); }
+void am_flush(void) { fflush(stdout); }
 
 void* am_pal_global_init(void* arg) {
     (void)arg;

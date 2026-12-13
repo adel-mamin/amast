@@ -540,7 +540,7 @@ static void test_logging(void) {
     am_crit_enter();
     assert(am_printf_unsafe("%s\n", "pal") == 4);
     am_crit_exit();
-    am_pal_flush();
+    am_flush();
     am_pal_global_deinit();
 }
 
